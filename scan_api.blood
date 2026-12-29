@@ -1,0 +1,64 @@
+namespace bloodcell
+
+pub extern service ReadOnlyHost {
+    priv fn discover() -> u64 = "bc_discover"
+    priv fn start(d: u64) -> u64 = "bc_start"
+    priv fn step() -> u64 = "bc_step"
+    priv fn cancel() -> u64 = "bc_cancel"
+    priv fn dispose() -> u64 = "bc_dispose"
+    priv fn info(d: u64, field: u64) -> u64 = "bc_info"
+    priv fn node(d: u64, i: u64, field: u64) -> u64 = "bc_node"
+    priv fn name(d: u64, i: u64, @ptr mut out: [u8], cap: u64) -> u64 = "bc_name"
+}
+pub const NONE: u64 = 18446744073709551615u64
+pub fn discover() -> u64 needs { ReadOnlyHost } { ReadOnlyHost.discover() }
+pub fn start_scan(d: u64) -> bool needs { ReadOnlyHost } { ReadOnlyHost.start(d) != 0 }
+pub fn scan_step() -> bool needs { ReadOnlyHost } { ReadOnlyHost.step() != 0 }
+pub fn cancel_scan() needs { ReadOnlyHost } { let _ = ReadOnlyHost.cancel() }
+pub fn dispose_scan() needs { ReadOnlyHost } { let _ = ReadOnlyHost.dispose() }
+pub fn scan_info(d: u64, field: u64) -> u64 needs { ReadOnlyHost } { ReadOnlyHost.info(d,field) }
+pub fn scan_node(d: u64,i: u64,field: u64) -> u64 needs { ReadOnlyHost } { ReadOnlyHost.node(d,i,field) }
+pub fn scan_name(d: u64,i: u64) -> str needs { ReadOnlyHost } {
+    let bytes: [u8; 1024] = [0u8; 1024]
+    let len = ReadOnlyHost.name(d,i,mut bytes,1024)
+    std.text.from_utf8_lossy(bytes[0..len])
+}
+pub fn drive_label(d: u64,windows: bool) -> str {
+    if !windows { return "/" }
+    let letters: [u8] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    let c: [u8; 2] = [letters[d],58u8]
+    std.text.from_utf8_lossy(c)
+}
+pub fn size_label(n: u64, lang: Lang) -> str {
+    let f = n
+    let factor = 1u64
+    let key = Key.ByteUnit
+    if n >= 1000000000000u64 { factor = 1000000000000u64; key = .TbUnit }
+    else if n >= 1000000000u64 { factor = 1000000000u64; key = .Gb }
+    else if n >= 1000000u64 { factor = 1000000u64; key = .MbUnit }
+    else if n >= 1000u64 { factor = 1000u64; key = .KbUnit }
+    if factor == 1 { return "${f} ${tr(key,lang)}" }
+    let decimal = (n % factor)/(factor/10)
+    let sep = if lang == .En { "." } else { "," }
+    "${n/factor}${sep}${decimal} ${tr(key,lang)}"
+}
+pub fn short_name(s: str, max: u64) -> str {
+    let b: [u8] = s
+    if b.len() <= max { return s.clone() }
+    let end = max
+    while end > 0 && (b[end]&192u8) == 128u8 { end -= 1 }
+    "${std.text.from_utf8_lossy(b[0..end])}…"
+}
+test "size formatting is decimal and localized" {
+    assert size_label(12345,.Ru) == "12,3 КБ"
+    assert size_label(42,.En) == "42 B"
+    assert size_label(1000000000000,.Fr) == "1,0 To"
+}
+test "scanner ABI rejects out of range index without opening disk" {
+    provide { ReadOnlyHost } {
+        assert scan_info(26,0)==0
+        assert scan_node(26,0,0)==NONE
+        assert scan_name(26,0)==""
+        assert !start_scan(26)
+    }
+}

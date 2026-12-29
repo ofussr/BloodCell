@@ -1,0 +1,62 @@
+namespace bloodcell
+pub const START_W: f32 = 860.0
+pub const START_H: f32 = 820.0
+pub const MIN_W: f32 = 760.0
+pub const MIN_H: f32 = 540.0
+
+pub fn bounded(x: f32, lo: f32, hi: f32) -> f32 {
+    if hi < lo { return hi }
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+@derive(Copy) pub struct Layout {
+    drives: f32
+    list: f32
+    diameter: f32
+    stacked: bool
+}
+
+pub fn layout_for(mode: Mode, w: f32, h: f32) -> Layout {
+    let drives = bounded(w*0.19,132.0,200.0)
+    let available = bounded(w-32.0-drives-18.0,0.0,w)
+    // Reserve fixed chrome and a generous lower list viewport in the combined mode.
+    let height = bounded(h-230.0,0.0,h)
+    let stacked = mode == .Both
+    let list = if mode == .Chart { 0.0 } else { available }
+    let chart_h = if stacked { height*0.58-38.0 } else { height-38.0 }
+    let diameter = if mode == .List { 0.0 } else { bounded(if available < chart_h { available } else { chart_h },1.0,720.0) }
+    Layout { drives, list, diameter, stacked }
+}
+pub fn pick_scaled(s: State, x: f32, y: f32, diameter: f32) -> u64 {
+    if diameter <= 0.0 { return N }
+    let f = 2.0*CENTER/diameter.to_f64()
+    pick(s,x.to_f64()*f-CENTER,y.to_f64()*f-CENTER)
+}
+test "same window limits and default chart" {
+    assert State {}.mode == .Chart
+    assert START_W >= MIN_W && START_H >= MIN_H
+    assert MIN_W == 760.0 && MIN_H == 540.0
+}
+test "combined layout always stacks at every supported width" {
+    for width in [760.0f32,860.0,1320.0,2560.0] {
+        let a = layout_for(.Both,width,820.0)
+        assert a.stacked && a.list > 300.0
+        assert a.drives+a.list+50.0 <= width+0.01
+        assert a.diameter <= a.list && a.diameter > 250.0
+        assert !layout_for(.Chart,width,820.0).stacked
+        assert !layout_for(.List,width,820.0).stacked
+    }
+}
+test "minimum height retains chart and space for list" {
+    let a = layout_for(.Both,MIN_W,MIN_H)
+    assert a.diameter > 100.0
+    assert a.diameter+38.0+10.0 < MIN_H-230.0
+    assert layout_for(.Chart,860.0,600.0).diameter < layout_for(.Chart,860.0,820.0).diameter
+    assert layout_for(.List,MIN_W,MIN_H).diameter == 0.0
+}
+test "scale does not change hit testing" {
+    let s = State {}
+    assert pick_scaled(s,300.0,220.0,440.0) == ROOTS[1]+1
+    assert pick_scaled(s,150.0,110.0,220.0) == ROOTS[1]+1
+    assert pick_scaled(s,110.0,110.0,220.0) == ROOTS[1]
+}

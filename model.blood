@@ -1,0 +1,162 @@
+namespace bloodcell
+
+@derive(Copy, Eq) pub enum Mode { Chart, List, Both }
+@derive(Copy) pub struct State {
+    drive: u64 = 1
+    current: [u64; 3] = ROOTS
+    mode: Mode = .Chart
+    lang: Lang = .Ru
+    light: bool = false
+    depth: u64 = 4
+    hover: u64 = N
+    cache_root: u64 = N
+    cache: [Sector; 45] = [Sector {}; 45]
+}
+
+@derive(Copy, Eq) pub enum Msg {
+    Drive(u64)
+    Open(u64)
+    Hover(u64)
+    ClearHover(u64)
+    Up
+    Mode(Mode)
+    Lang(Lang)
+    Theme
+    Depth(i32)
+}
+
+pub fn cur(s: State) -> u64 { s.current[s.drive] }
+
+pub fn has_children(n: u64) -> bool {
+    for i in 0..N { if i != n && NODES[i].parent == n { return true } }
+    false
+}
+
+pub fn refresh(mut s: State) {
+    let root = cur(s)
+    if s.cache_root != root {
+        s.cache = sectors(root)
+        s.cache_root = root
+    }
+}
+pub fn initial_state() -> State {
+    let s = State {}
+    refresh(mut s)
+    s
+}
+pub fn active_sectors(s: State) -> [Sector; 45] {
+    if s.cache_root == cur(s) { s.cache } else { sectors(cur(s)) }
+}
+pub fn at_root(s: State) -> bool { cur(s) == ROOTS[s.drive] }
+
+pub fn update(mut s: State, msg: Msg) {
+    match msg {
+        .Drive(i) => { if i < 3 { s.drive = i; s.hover = N } }
+        .Open(i) => { if i < N { if has_children(i) { s.current[s.drive] = i; s.hover = N } else { s.hover = i } } }
+        .Up => { s.current[s.drive] = NODES[cur(s)].parent; s.hover = N }
+        .Hover(i) => s.hover = i
+        .ClearHover(i) => { if s.hover == i { s.hover = N } }
+        .Mode(m) => { s.mode = m; s.hover = N }
+        .Lang(l) => s.lang = l
+        .Theme => s.light = !s.light
+        .Depth(d) => { if d > 0 && s.depth < 5 { s.depth += 1 }; if d < 0 && s.depth > 1 { s.depth -= 1 } }
+    }
+    refresh(mut s)
+}
+
+@derive(Copy) pub struct Sector {
+    a: f64 = 0.0
+    b: f64 = 0.0
+    depth: i32 = -1
+}
+
+pub fn sectors(root: u64) -> [Sector; 45] {
+    let out: [Sector; 45] = [Sector {}; 45]
+    let counts: [u64; 45] = [0u64; 45]
+    out[root] = Sector { a: 0.0, b: 1.0, depth: 0 }
+    for i in root+1..N {
+        let p = NODES[i].parent
+        if p >= i || out[p].depth < 0 { continue }
+        let parent = out[p]
+        let a = edge(parent.a, parent.b, counts[p].to_f64(), NODES[p].size.to_f64())
+        counts[p] += NODES[i].size
+        let b = edge(parent.a, parent.b, counts[p].to_f64(), NODES[p].size.to_f64())
+        out[i] = Sector { a, b, depth: parent.depth + 1 }
+    }
+    out
+}
+
+pub const INNER: f64 = 72.0
+pub const OUTER: f64 = 205.0
+pub const CENTER: f64 = 220.0
+pub const TAU: f64 = 6.283185307179586
+
+pub fn pick(s: State, x: f64, y: f64) -> u64 {
+    let r = std.f64.sqrt(x*x+y*y)
+    if r < INNER { return NODES[cur(s)].parent }
+    let band = ring(r, INNER, (OUTER-INNER)/s.depth.to_f64(), s.depth.to_i32()) + 1
+    if band <= 0 { return N }
+    let angle = std.f64.atan2(y,x)/TAU + 0.25
+    if angle < 0.0 { angle += 1.0 }
+    let ss = active_sectors(s)
+    for i in 0..N { if ss[i].depth == band && contains(ss[i].a, ss[i].b, angle) { return i } }
+    N
+}
+
+test "root sizes and partitions" {
+    assert NODES[ROOTS[0]].size == 712
+    assert NODES[ROOTS[1]].size == 1024
+    assert NODES[ROOTS[2]].size == 1480
+    let ss = sectors(ROOTS[1])
+    let last = 0.0
+    for i in 0..N { if ss[i].depth == 1 { assert ss[i].a == last; last = ss[i].b } }
+    assert last == 1.0
+}
+test "navigation is independent per drive" {
+    let s = State {}
+    update(mut s, .Open(ROOTS[1]+1))
+    let selection = cur(s)
+    update(mut s, .Drive(0))
+    assert cur(s) == ROOTS[0]
+    update(mut s, .Mode(.List))
+    update(mut s, .Drive(1))
+    assert cur(s) == selection && s.mode == .List
+    update(mut s, .Up)
+    assert cur(s) == ROOTS[1]
+}
+test "hit: center, first branch and outside" {
+    let s = State {}
+    assert pick(s,0.0,0.0) == ROOTS[1]
+    assert pick(s,80.0,0.0) == ROOTS[1]+1
+    assert pick(s,500.0,0.0) == N
+}
+
+pub fn percent_text(size: u64, total: u64, lang: Lang) -> str {
+    let tenths = if total == 0 { 0u64 } else { (1000.0*size.to_f64()/total.to_f64()+0.5).to_u64() }
+    let fraction = tenths % 10
+    let whole = tenths / 10
+    if fraction == 0 { return "${whole} %" }
+    let sep = if lang == .En { "." } else { "," }
+    "${whole}${sep}${fraction} %"
+}
+
+test "percentage rounding and locale" {
+    assert percent_text(19,1000,.Ru) == "1,9 %"
+    assert percent_text(19,1000,.En) == "1.9 %"
+    assert percent_text(19,1000,.Fr) == "1,9 %"
+    assert percent_text(1000,1000,.Ru) == "100 %"
+    assert percent_text(0,0,.Ru) == "0 %"
+}
+test "hover reuses cached geometry and navigation refreshes cache" {
+    let s = initial_state()
+    let root = cur(s)
+    assert s.cache_root == root && at_root(s)
+    update(mut s,.Hover(root+1))
+    assert s.cache_root == root && s.hover == root+1
+    update(mut s,.ClearHover(root+1))
+    assert s.hover == N
+    update(mut s,.Open(root+1))
+    assert s.cache_root == root+1 && !at_root(s)
+    update(mut s,.Open(root))
+    assert s.cache_root == root && at_root(s)
+}

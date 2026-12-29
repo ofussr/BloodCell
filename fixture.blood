@@ -1,0 +1,139 @@
+namespace bloodcell
+
+@derive(Copy, Eq) pub enum Lang { En, Ru, Fr }
+@derive(Copy, Eq) pub enum Key { Chart, List, Both, Drives, Up, Demo, Dark, Light, Depth, Used, Free, Gb, Empty, Language, DriveC, DriveD, DriveE, StartScan, Rescan, CancelScan, SelectScan, Scanning, DoneScan, CancelledScan, FailedScan, Objects, Skipped, Duplicates, Logical, Allocated, PrevPage, NextPage, ReadOnly, LimitedChart, NoVolumes, ByteUnit, KbUnit, MbUnit, TbUnit, System, Apps, Office, Dev, User, Photos, Film, Y2026, France, Russia, Italy, Y2025, Y2024, Digital, Raw, Jpeg, Export, Games, Steam, Fallout, Gta, Others, Gog, Research, Xrd, Maps, Scans, Microscopy, Papers, Videos, Original, Editing, Software, Tools, Misc, Docs, Archived, Current, Backup, Backup1, Backup2, Old }
+pub fn tr(k: Key, lang: Lang) -> str {
+ match k {
+  .Chart => match lang { .En => "Chart", .Ru => "Диаграмма", .Fr => "Diagramme" }
+  .List => match lang { .En => "List", .Ru => "Список", .Fr => "Liste" }
+  .Both => match lang { .En => "Combined", .Ru => "Совмещённый", .Fr => "Combiné" }
+  .Drives => match lang { .En => "Drives", .Ru => "Накопители", .Fr => "Volumes" }
+  .Up => match lang { .En => "↑ Up", .Ru => "↑ Выше", .Fr => "↑ Parent" }
+  .Demo => match lang { .En => "Sample data · No disk access", .Ru => "Тестовые данные · Без доступа к диску", .Fr => "Données fictives · Aucun accès disque" }
+  .Dark => match lang { .En => "Dark", .Ru => "Тёмная", .Fr => "Sombre" }
+  .Light => match lang { .En => "Light", .Ru => "Светлая", .Fr => "Claire" }
+  .Depth => match lang { .En => "Depth", .Ru => "Глубина", .Fr => "Profondeur" }
+  .Used => match lang { .En => "Used", .Ru => "Занято", .Fr => "Occupé" }
+  .Free => match lang { .En => "Free", .Ru => "Свободно", .Fr => "Libre" }
+  .Gb => match lang { .En => "GB", .Ru => "ГБ", .Fr => "Go" }
+  .Empty => match lang { .En => "No subfolders", .Ru => "Нет вложенных папок", .Fr => "Aucun sous-dossier" }
+  .Language => match lang { .En => "Language", .Ru => "Язык", .Fr => "Langue" }
+  .DriveC => match lang { .En => "System (C:)", .Ru => "Система (C:)", .Fr => "Système (C:)" }
+  .DriveD => match lang { .En => "Data (D:)", .Ru => "Данные (D:)", .Fr => "Données (D:)" }
+  .DriveE => match lang { .En => "Archive (E:)", .Ru => "Архив (E:)", .Fr => "Archives (E:)" }
+  .StartScan => match lang { .En => "Scan", .Ru => "Сканировать", .Fr => "Analyser" }
+  .Rescan => match lang { .En => "Rescan", .Ru => "Повторить", .Fr => "Réanalyser" }
+  .CancelScan => match lang { .En => "Cancel", .Ru => "Отмена", .Fr => "Annuler" }
+  .SelectScan => match lang { .En => "Select a volume and start scanning", .Ru => "Выберите накопитель и запустите сканирование", .Fr => "Choisissez un volume puis lancez l’analyse" }
+  .Scanning => match lang { .En => "Scanning", .Ru => "Сканирование", .Fr => "Analyse en cours" }
+  .DoneScan => match lang { .En => "Scan complete", .Ru => "Сканирование завершено", .Fr => "Analyse terminée" }
+  .CancelledScan => match lang { .En => "Partial result (cancelled)", .Ru => "Неполный результат (отмена)", .Fr => "Résultat partiel (annulé)" }
+  .FailedScan => match lang { .En => "Unavailable / unsupported volume", .Ru => "Том недоступен или не поддерживается", .Fr => "Volume indisponible ou non pris en charge" }
+  .Objects => match lang { .En => "Objects", .Ru => "Объекты", .Fr => "Objets" }
+  .Skipped => match lang { .En => "Skipped", .Ru => "Пропущено", .Fr => "Ignorés" }
+  .Duplicates => match lang { .En => "Hard links skipped", .Ru => "Повторные жёсткие ссылки", .Fr => "Liens physiques ignorés" }
+  .Logical => match lang { .En => "Logical", .Ru => "Логический", .Fr => "Logique" }
+  .Allocated => match lang { .En => "Allocated", .Ru => "Выделено", .Fr => "Alloué" }
+  .PrevPage => match lang { .En => "← Previous", .Ru => "← Назад", .Fr => "← Précédent" }
+  .NextPage => match lang { .En => "Next →", .Ru => "Далее →", .Fr => "Suivant →" }
+  .ReadOnly => match lang { .En => "Metadata only · Read-only", .Ru => "Только метаданные · Чтение", .Fr => "Métadonnées · Lecture seule" }
+  .LimitedChart => match lang { .En => "Small sectors omitted; full list available", .Ru => "Мелкие секторы пропущены; полный список доступен", .Fr => "Petits secteurs omis ; liste complète disponible" }
+  .NoVolumes => match lang { .En => "No local volumes", .Ru => "Нет локальных накопителей", .Fr => "Aucun volume local" }
+  .ByteUnit => match lang { .En => "B", .Ru => "Б", .Fr => "o" }
+  .KbUnit => match lang { .En => "KB", .Ru => "КБ", .Fr => "ko" }
+  .MbUnit => match lang { .En => "MB", .Ru => "МБ", .Fr => "Mo" }
+  .TbUnit => match lang { .En => "TB", .Ru => "ТБ", .Fr => "To" }
+  .System => match lang { .En => "Windows", .Ru => "Windows", .Fr => "Windows" }
+  .Apps => match lang { .En => "Applications", .Ru => "Приложения", .Fr => "Applications" }
+  .Office => match lang { .En => "Office", .Ru => "Office", .Fr => "Office" }
+  .Dev => match lang { .En => "Development", .Ru => "Разработка", .Fr => "Développement" }
+  .User => match lang { .En => "User files", .Ru => "Файлы пользователя", .Fr => "Fichiers utilisateur" }
+  .Photos => match lang { .En => "Photos", .Ru => "Фотоархив", .Fr => "Photos" }
+  .Film => match lang { .En => "Film", .Ru => "Плёнка", .Fr => "Argentique" }
+  .Y2026 => match lang { .En => "2026", .Ru => "2026", .Fr => "2026" }
+  .France => match lang { .En => "France", .Ru => "Франция", .Fr => "France" }
+  .Russia => match lang { .En => "Russia", .Ru => "Россия", .Fr => "Russie" }
+  .Italy => match lang { .En => "Italy", .Ru => "Италия", .Fr => "Italie" }
+  .Y2025 => match lang { .En => "2025", .Ru => "2025", .Fr => "2025" }
+  .Y2024 => match lang { .En => "2024", .Ru => "2024", .Fr => "2024" }
+  .Digital => match lang { .En => "Digital", .Ru => "Цифровые", .Fr => "Numérique" }
+  .Raw => match lang { .En => "RAW", .Ru => "RAW", .Fr => "RAW" }
+  .Jpeg => match lang { .En => "JPEG", .Ru => "JPEG", .Fr => "JPEG" }
+  .Export => match lang { .En => "Exports", .Ru => "Экспорт", .Fr => "Exports" }
+  .Games => match lang { .En => "Games", .Ru => "Игры", .Fr => "Jeux" }
+  .Steam => match lang { .En => "Steam", .Ru => "Steam", .Fr => "Steam" }
+  .Fallout => match lang { .En => "Fallout 76", .Ru => "Fallout 76", .Fr => "Fallout 76" }
+  .Gta => match lang { .En => "GTA V", .Ru => "GTA V", .Fr => "GTA V" }
+  .Others => match lang { .En => "Other", .Ru => "Прочее", .Fr => "Autres" }
+  .Gog => match lang { .En => "GOG", .Ru => "GOG", .Fr => "GOG" }
+  .Research => match lang { .En => "Research", .Ru => "Исследования", .Fr => "Recherche" }
+  .Xrd => match lang { .En => "Diffraction", .Ru => "Дифракция", .Fr => "Diffraction" }
+  .Maps => match lang { .En => "Maps", .Ru => "Карты", .Fr => "Cartes" }
+  .Scans => match lang { .En => "Scans", .Ru => "Сканирования", .Fr => "Scans" }
+  .Microscopy => match lang { .En => "Microscopy", .Ru => "Микроскопия", .Fr => "Microscopie" }
+  .Papers => match lang { .En => "Papers", .Ru => "Статьи", .Fr => "Articles" }
+  .Videos => match lang { .En => "Videos", .Ru => "Видео", .Fr => "Vidéos" }
+  .Original => match lang { .En => "Sources", .Ru => "Исходники", .Fr => "Sources" }
+  .Editing => match lang { .En => "Editing", .Ru => "Монтаж", .Fr => "Montage" }
+  .Software => match lang { .En => "Software", .Ru => "Программы", .Fr => "Logiciels" }
+  .Tools => match lang { .En => "Tools", .Ru => "Инструменты", .Fr => "Outils" }
+  .Misc => match lang { .En => "Other", .Ru => "Прочее", .Fr => "Autres" }
+  .Docs => match lang { .En => "Documents", .Ru => "Документы", .Fr => "Documents" }
+  .Archived => match lang { .En => "Archived", .Ru => "Архив", .Fr => "Archivés" }
+  .Current => match lang { .En => "Current", .Ru => "Текущие", .Fr => "Actuels" }
+  .Backup => match lang { .En => "Backups", .Ru => "Резервные копии", .Fr => "Sauvegardes" }
+  .Backup1 => match lang { .En => "2025", .Ru => "2025", .Fr => "2025" }
+  .Backup2 => match lang { .En => "2026", .Ru => "2026", .Fr => "2026" }
+  .Old => match lang { .En => "Old photos", .Ru => "Старые фотографии", .Fr => "Anciennes photos" }
+ }
+}
+@derive(Copy) pub struct Node { key: Key, parent: u64, size: u64, hue: u64 }
+pub const N: u64 = 45u64
+pub const ROOTS: [u64; 3] = [0, 6, 40]
+pub const NODES: [Node; 45] = [
+ Node { key: .DriveC, parent: 0u64, size: 712u64, hue: 0u64 },
+ Node { key: .System, parent: 0u64, size: 180u64, hue: 0u64 },
+ Node { key: .Apps, parent: 0u64, size: 220u64, hue: 1u64 },
+ Node { key: .Office, parent: 2u64, size: 70u64, hue: 1u64 },
+ Node { key: .Dev, parent: 2u64, size: 150u64, hue: 1u64 },
+ Node { key: .User, parent: 0u64, size: 312u64, hue: 2u64 },
+ Node { key: .DriveD, parent: 6u64, size: 1024u64, hue: 0u64 },
+ Node { key: .Photos, parent: 6u64, size: 452u64, hue: 0u64 },
+ Node { key: .Film, parent: 7u64, size: 310u64, hue: 0u64 },
+ Node { key: .Y2026, parent: 8u64, size: 169u64, hue: 0u64 },
+ Node { key: .France, parent: 9u64, size: 82u64, hue: 0u64 },
+ Node { key: .Russia, parent: 9u64, size: 60u64, hue: 0u64 },
+ Node { key: .Italy, parent: 9u64, size: 27u64, hue: 0u64 },
+ Node { key: .Y2025, parent: 8u64, size: 99u64, hue: 0u64 },
+ Node { key: .Y2024, parent: 8u64, size: 42u64, hue: 0u64 },
+ Node { key: .Digital, parent: 7u64, size: 123u64, hue: 0u64 },
+ Node { key: .Raw, parent: 15u64, size: 100u64, hue: 0u64 },
+ Node { key: .Jpeg, parent: 15u64, size: 23u64, hue: 0u64 },
+ Node { key: .Export, parent: 7u64, size: 19u64, hue: 0u64 },
+ Node { key: .Games, parent: 6u64, size: 279u64, hue: 1u64 },
+ Node { key: .Steam, parent: 19u64, size: 243u64, hue: 1u64 },
+ Node { key: .Fallout, parent: 20u64, size: 104u64, hue: 1u64 },
+ Node { key: .Gta, parent: 20u64, size: 97u64, hue: 1u64 },
+ Node { key: .Others, parent: 20u64, size: 42u64, hue: 1u64 },
+ Node { key: .Gog, parent: 19u64, size: 36u64, hue: 1u64 },
+ Node { key: .Research, parent: 6u64, size: 120u64, hue: 2u64 },
+ Node { key: .Xrd, parent: 25u64, size: 69u64, hue: 2u64 },
+ Node { key: .Maps, parent: 26u64, size: 45u64, hue: 2u64 },
+ Node { key: .Scans, parent: 26u64, size: 24u64, hue: 2u64 },
+ Node { key: .Microscopy, parent: 25u64, size: 38u64, hue: 2u64 },
+ Node { key: .Papers, parent: 25u64, size: 13u64, hue: 2u64 },
+ Node { key: .Videos, parent: 6u64, size: 90u64, hue: 3u64 },
+ Node { key: .Original, parent: 31u64, size: 68u64, hue: 3u64 },
+ Node { key: .Editing, parent: 31u64, size: 22u64, hue: 3u64 },
+ Node { key: .Software, parent: 6u64, size: 53u64, hue: 4u64 },
+ Node { key: .Tools, parent: 34u64, size: 36u64, hue: 4u64 },
+ Node { key: .Misc, parent: 34u64, size: 17u64, hue: 4u64 },
+ Node { key: .Docs, parent: 6u64, size: 30u64, hue: 5u64 },
+ Node { key: .Archived, parent: 37u64, size: 18u64, hue: 5u64 },
+ Node { key: .Current, parent: 37u64, size: 12u64, hue: 5u64 },
+ Node { key: .DriveE, parent: 40u64, size: 1480u64, hue: 0u64 },
+ Node { key: .Backup, parent: 40u64, size: 1000u64, hue: 0u64 },
+ Node { key: .Backup1, parent: 41u64, size: 410u64, hue: 0u64 },
+ Node { key: .Backup2, parent: 41u64, size: 590u64, hue: 0u64 },
+ Node { key: .Old, parent: 40u64, size: 480u64, hue: 1u64 },
+]

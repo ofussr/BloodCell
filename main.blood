@@ -1,0 +1,36 @@
+namespace bloodcell
+
+// Angles in turns, measured clockwise from twelve o'clock.
+pub fn edge(start: f64, end: f64, cumulative: f64, total: f64) -> f64 {
+    if total <= 0.0 || cumulative <= 0.0 { return start }
+    if cumulative >= total { return end }
+    start + (end - start) * (cumulative / total)
+}
+
+pub fn contains(start: f64, end: f64, angle: f64) -> bool {
+    angle >= start && angle < end
+}
+
+pub fn ring(radius: f64, inner: f64, width: f64, count: i32) -> i32 {
+    if width <= 0.0 || radius < inner { return -1 }
+    let i = 0i32
+    let limit = inner + width
+    while i < count {
+        if radius < limit { return i }
+        limit = limit + width
+        i = i + 1
+    }
+    -1
+}
+
+test "nested sector" { assert edge(0.25, 0.75, 1.0, 4.0) == 0.375 }
+test "empty" { assert edge(0.25, 0.75, 0.0, 0.0) == 0.25 }
+test "shared edge" {
+    assert contains(0.0, 0.5, 0.5) == false
+    assert contains(0.5, 1.0, 0.5)
+}
+test "ring limits" {
+    assert ring(9.0, 10.0, 5.0, 2) == -1
+    assert ring(15.0, 10.0, 5.0, 2) == 1
+    assert ring(20.0, 10.0, 5.0, 2) == -1
+}

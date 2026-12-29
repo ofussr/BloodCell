@@ -1,0 +1,291 @@
+namespace bloodcell
+
+fn color(h: u64) -> ui.Color {
+    let rgb: [u32; 6] = [0xe2385f,0x3983dd,0x2bbfa4,0xe5ac43,0x9557db,0x27adc9]
+    ui.Color.from_rgb(rgb[h % 6],1.0)
+}
+
+fn paint(s: State, mut c: ui.canvas.Ctx, diameter: f32) {
+    let scale = diameter.to_f64() / (2.0*CENTER)
+    let ss = active_sectors(s)
+    let step = (OUTER-INNER) / s.depth.to_f64()
+    let center = ui.canvas.Pt.new(diameter/2.0, diameter/2.0)
+    for i in 0..N {
+        let q = ss[i]
+        if q.depth < 1 || q.depth > s.depth.to_i32() { continue }
+        let radius = INNER + (q.depth.to_f64()-0.5)*step
+        let gap = 0.8/radius
+        let a = q.a * TAU - TAU/4.0 + gap
+        let b = q.b * TAU - TAU/4.0 - gap
+        if b <= a { continue }
+        let ink = ui.Color.mix_srgb(color(NODES[i].hue),ui.Color.from_rgb(0xffffff,1.0),(q.depth.to_f32()-1.0)*0.11)
+        if i == s.hover { ink = ui.Color.from_rgb(0xf0c0cc,1.0) }
+        ui.canvas.Ctx.arc(mut c, center, (radius*scale).to_f32(), a.to_f32(), b.to_f32(), ui.canvas.StrokeStyle { ink, width: ((step-2.5)*scale).to_f32() })
+    }
+}
+
+fn name(s: State, i: u64) -> str { tr(NODES[i].key,s.lang) }
+
+fn button(mut v: ui.View<Msg>, id: str, label: str, selected: bool, t: ui.Theme, msg: Msg) {
+    let bg = if selected { t.accent } else { t.surface }
+    let fg = if selected { ui.Color.from_rgb(0xffffff,1.0) } else { t.text }
+    let st = v.style(ui.Style { bg: .Some(bg), color: .Some(fg), radius: 8.0, pad: ui.Insets.all(9.0), border: .Some(t.border), border_w: 1.0 })
+    v.button_styled(id,label,st,msg)
+}
+
+fn chart(s: State, mut v: ui.View<Msg>, t: ui.Theme, diameter: f32) {
+    let n = if s.hover < N { s.hover } else { cur(s) }
+    let title = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(18.0, ui.FACE_SEMIBOLD) })
+    v.col("chart",ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 8.0 }) { mut v =>
+        v.stack("wheelbox",ui.Box { w: .Fixed(diameter), h: .Fixed(diameter) }) { mut v =>
+            v.canvas("wheel",ui.Size { w: diameter, h: diameter }, |mut c,_| { paint(s,mut c,diameter) })
+            v.on_input(|move ev| {
+                match ev.kind {
+                    .Down { button: .Left, .. } => {
+                        let i = pick_scaled(s,ev.x,ev.y,diameter)
+                        if i < N { .Send(.Open(i)) } else { .Pass }
+                    }
+                    .Move => {
+                        let i = pick_scaled(s,ev.x,ev.y,diameter)
+                        let next = if i == NODES[cur(s)].parent { N } else { i }
+                        if next == s.hover { .Pass } else { .Send(.Hover(next)) }
+                    }
+                    .Leave => .Send(.Hover(N))
+                    _ => .Pass
+                }
+            })
+            let small = v.style(ui.Style { color: .Some(t.muted), font: ui.Font.sized(bounded(diameter/27.0,9.0,13.0),ui.FACE_USER) })
+            let big = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(bounded(diameter/17.0,12.0,23.0),ui.FACE_SEMIBOLD) })
+            v.col("center",ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 5.0 }) { mut v =>
+                v.decorative()
+                if diameter >= 220.0 {
+                    v.text("name",name(s,n),small)
+                    v.text("size","${NODES[n].size} ${tr(.Gb,s.lang)}",big)
+                }
+                v.text("percent",percent_text(NODES[n].size,NODES[cur(s)].size,s.lang),small)
+            }
+        }
+        v.text("caption",if diameter < 220.0 { "${name(s,n)} · ${NODES[n].size} ${tr(.Gb,s.lang)}" } else { name(s,n) },title)
+
+    }
+}
+
+fn entries(s: State, mut v: ui.View<Msg>, t: ui.Theme, width: f32) {
+    let n = cur(s)
+    let muted = v.style(ui.Style { color: .Some(t.muted) })
+    let txt = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(16.0,ui.FACE_SEMIBOLD) })
+    v.scroll("entries",ui.Box { w: .Fixed(width), h: .Fill }) { mut v =>
+      v.col("entry_rows",ui.Box { gap: 9.0 }) { mut v =>
+        if !has_children(n) { v.text("empty",tr(.Empty,s.lang),muted) }
+        for i in 0..N {
+            if i == n || NODES[i].parent != n { continue }
+            let item = v.style(ui.Style { bg: .Some(if s.hover == i { ui.Color.mix_srgb(t.surface,color(NODES[i].hue),0.17) } else { t.surface }), radius: 10.0, pad: ui.Insets.all(12.0), border: .Some(t.border), border_w: 1.0 })
+            let bar = v.style(ui.Style { bg: .Some(color(NODES[i].hue)), radius: 2.0 })
+            v.col("entry${i}",ui.Box { gap: 7.0, style: item }) { mut v =>
+                v.row("label",ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                    v.rect("swatch",ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 }, style: bar })
+                    v.text("name",name(s,i),txt)
+                    v.space()
+                    v.text("size","${NODES[i].size} ${tr(.Gb,s.lang)}",muted)
+                }
+                let w = bounded(width-32.0,0.0,width) * NODES[i].size.to_f32() / NODES[n].size.to_f32()
+                v.rect("bar",ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 4.0 }, style: bar })
+            }
+            v.on_click(.Open(i))
+            v.on_input(|move ev| {
+                match ev.kind {
+                    .Move => if s.hover == i { .Pass } else { .Send(.Hover(i)) }
+                    .Leave => .Send(.ClearHover(i))
+                    .Cancel => .Send(.ClearHover(i))
+                    _ => .Pass
+                }
+            })
+        }
+      }
+    }
+}
+
+fn drives(s: State, mut v: ui.View<Msg>, t: ui.Theme, width: f32) {
+    let muted = v.style(ui.Style { color: .Some(t.muted) })
+    let caps: [u64; 3] = [1000,4000,2000]
+    v.col("drives",ui.Box { w: .Fixed { pt: width }, h: .Fill, gap: 9.0 }) { mut v =>
+        v.text("heading",tr(.Drives,s.lang),muted)
+        for i in 0..3u64 {
+            let id = ROOTS[i]
+            button(mut v,"drive${i}",name(s,id),s.drive==i,t,.Drive(i))
+            v.text("capacity${i}","${NODES[id].size} / ${caps[i]} ${tr(.Gb,s.lang)}",muted)
+            let bar = v.style(ui.Style { bg: .Some(if s.drive == i { t.accent } else { color(1) }), radius: 2.0 })
+            v.rect("progress${i}",ui.Box { w: .Fixed { pt: (width-12.0)*NODES[id].size.to_f32()/caps[i].to_f32() }, h: .Fixed { pt: 5.0 }, style: bar })
+        }
+    }
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let layout = layout_for(s.mode,v.width(),v.height())
+    let t = if s.light { ui.Theme.light() } else { ui.Theme.dark() }
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(16.0) })
+    let title = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(23.0,ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(t.muted) })
+    v.col("root",ui.Box { w: .Fill, h: .Fill, gap: 12.0, style: root }) { mut v =>
+        v.row("header",ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            v.text("brand","BloodCell",title)
+            v.text("version","0.0.4",muted)
+            v.space()
+            button(mut v,"en","EN",s.lang==.En,t,.Lang(.En))
+            button(mut v,"ru","RU",s.lang==.Ru,t,.Lang(.Ru))
+            button(mut v,"fr","FR",s.lang==.Fr,t,.Lang(.Fr))
+            button(mut v,"theme",tr(if s.light { .Dark } else { .Light },s.lang),false,t,.Theme)
+        }
+        v.row("navigation",ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            if at_root(s) {
+                let disabled = v.style(ui.Style { bg: .Some(t.surface), color: .Some(t.muted), opacity: 0.55, radius: 8.0, pad: ui.Insets.all(9.0), border: .Some(t.border), border_w: 1.0 })
+                v.button_styled("up",tr(.Up,s.lang),disabled,.Up)
+                v.describe(ui.DISABLED,"")
+            } else { button(mut v,"up",tr(.Up,s.lang),false,t,.Up) }
+            v.space()
+            button(mut v,"mode1",tr(.Chart,s.lang),s.mode==.Chart,t,.Mode(.Chart))
+            button(mut v,"mode2",tr(.List,s.lang),s.mode==.List,t,.Mode(.List))
+            button(mut v,"mode3",tr(.Both,s.lang),s.mode==.Both,t,.Mode(.Both))
+        }
+        v.row("path",ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+            let path: [u64; 45] = [0u64; 45]
+            let count = 0u64
+            let node = cur(s)
+            while count < N {
+                path[count] = node
+                count += 1
+                if node == ROOTS[s.drive] { break }
+                node = NODES[node].parent
+            }
+            while count > 0 {
+                count -= 1
+                let id = path[count]
+                if id == cur(s) { v.text("current",name(s,id),title) }
+                else {
+                    button(mut v,"crumb${id}",name(s,id),false,t,.Open(id))
+                    v.text("sep${id}","›",muted)
+                }
+            }
+        }
+        v.row("body",ui.Box { h: .Fill, gap: 18.0 }) { mut v =>
+            drives(s,mut v,t,layout.drives)
+            if layout.stacked {
+                v.col("stacked",ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+                    v.col("top",ui.Box { h: .Fixed(layout.diameter+38.0) }) { mut v =>
+                        chart(s,mut v,t,layout.diameter)
+                    }
+                    entries(s,mut v,t,layout.list)
+                }
+            } else if s.mode == .Chart {
+                chart(s,mut v,t,layout.diameter)
+            } else {
+                entries(s,mut v,t,layout.list)
+            }
+        }
+        v.row("footer",ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            v.text("demo",tr(.Demo,s.lang),muted)
+            v.space()
+            if s.mode != .List {
+                button(mut v,"less","−",false,t,.Depth(-1))
+                v.text("depth","${tr(.Depth,s.lang)} ${s.depth}",muted)
+                button(mut v,"more","+",false,t,.Depth(1))
+            }
+        }
+        v.text("motto","See everything. Touch nothing.",muted)
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) { update(mut s,msg) }
+
+fn shell(_s: State, mut sh: ui.app.Shell<ui.app.Main,Msg>) {
+    sh.window_with(ui.app.MAIN,"BloodCell",ui.app.WindowSpec {
+        kind: .Standard { initial_size: ui.Size { w: START_W, h: START_H }, min: .Some(ui.Size { w: MIN_W, h: MIN_H }) }
+    })
+}
+fn draw_main(_id: ui.app.Main, s: State, mut v: ui.View<Msg>) { draw(s,mut v) }
+
+fn run_window() -> u8 needs { ui.WindowHost } {
+    let r = ui.app.Runner.open<ui.app.Main,Msg>()
+    defer r.close()
+    let s = initial_state()
+    let opened = false
+    while r.next(mut s,shell,draw_main,on) {
+        if !r.is_open(ui.app.MAIN) { return if opened { 0u8 } else { 2u8 } }
+        opened = true
+    }
+    if opened { 0u8 } else { 2u8 }
+}
+pub fn main() -> u8 needs { std.sys.Env } {
+    // Reject every argument before the native host reads command-line flags.
+    if std.os.args_bytes().len() != 0 { return 64u8 }
+    provide { ui.WindowHost, ReadOnlyHost } { run_live() }
+}
+
+test "canvas emits arcs" {
+    let c = ui.canvas.Ctx.new(ui.Rect.new(0.0,0.0,440.0,440.0),0)
+    paint(initial_state(),mut c,440.0)
+    assert c.len() > 20 && c.dropped() == 0
+}
+
+test "headless UI supports all three modes" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(256,1160.0,700.0)
+    let sh = ui.Window.headless(.Dark)
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    assert w.slab.v.decl.canvases.len() == 1
+    update(mut s,.Mode(.List))
+    w.invalidate()
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    assert w.slab.v.decl.canvases.len() == 0
+    update(mut s,.Mode(.Both))
+    update(mut s,.Lang(.Fr))
+    update(mut s,.Theme)
+    w.invalidate()
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    assert w.slab.v.decl.canvases.len() == 1
+}
+
+fn check_combined_layout(width: f32, height: f32) needs { std.r#test.Asserts } {
+    let s = State { mode: .Both }
+    let w = ui.Scene.open<Msg>(256,width,height)
+    let sh = ui.Window.headless(.Dark)
+    w.prefer(.Instant)
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    let root = ui.Id.root().child("root")
+    let stack = root.child("body").child("stacked")
+    let .Some(wheel) = w.rect_of(stack.child("top").child("chart").child("wheelbox")) else { assert false; return }
+    let .Some(list) = w.rect_of(stack.child("entries")) else { assert false; return }
+    let .Some(footer) = w.rect_of(root.child("footer")) else { assert false; return }
+    assert wheel.w > 100.0 && wheel.w == wheel.h
+    assert wheel.y+wheel.h <= list.y
+    assert list.w >= 280.0 && list.x+list.w <= width+0.01
+    assert list.h > 40.0 && list.y+list.h <= footer.y+0.01
+}
+
+test "combined layout keeps chart above list at minimum size" {
+    check_combined_layout(MIN_W,MIN_H)
+}
+test "combined layout remains vertical at wide viewport" {
+    check_combined_layout(1920.0,900.0)
+}
+
+fn test_on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s,msg)
+    cmds
+}
+test "list hover reaches shared state and clears on mouse leave" {
+    let s = initial_state()
+    update(mut s,.Mode(.Both))
+    let w = ui.Scene.open<Msg>(256,START_W,START_H)
+    let sh = ui.FakeShell {}
+    w.prefer(.Instant)
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    let i = ROOTS[1]+1
+    let row = ui.Id.root().child("root").child("body").child("stacked").child("entries").child("entry_rows").child("entry${i}")
+    let .Some(rect) = w.rect_of(row) else { assert false; return }
+    w.input_with(mut s,ui.Input.Move { x: rect.x+rect.w/2.0, y: rect.y+rect.h/2.0 },draw,test_on)
+    assert s.hover == i
+    let _ = w.step_with(s,mut sh,ui.OutlineText {},draw)
+    w.input_with(mut s,ui.Input.Move { x: -1.0, y: -1.0 },draw,test_on)
+    assert s.hover == N
+}

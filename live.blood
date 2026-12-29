@@ -1,0 +1,403 @@
+namespace bloodcell
+
+// Only the visible chart is capped; the native metadata tree grows dynamically.
+pub const SECTOR_LIMIT: u64 = 256
+pub const PAGE_SIZE: u64 = 24
+@derive(Copy) pub struct DisplayNode {
+    id: u64 = NONE
+    size: u64 = 0
+    allocated: u64 = 0
+    hue: u64 = 0
+    name: [u8; 96] = [0u8;96]
+    len: u64 = 0
+}
+@derive(Copy) pub struct DriveInfo {
+    status: u64 = 0
+    count: u64 = 0
+    skipped: u64 = 0
+    duplicates: u64 = 0
+    used: u64 = 0
+    total: u64 = 0
+}
+@derive(Copy) pub struct LiveSector {
+    id: u64 = NONE
+    a: f64 = 0.0
+    b: f64 = 0.0
+    level: u64 = 0
+    hue: u64 = 0
+    data: DisplayNode = DisplayNode {}
+}
+@derive(Copy) pub struct LiveState {
+    mask: u64 = 0
+    drive: u64 = 0
+    current: [u64; 26] = [0u64; 26]
+    mode: Mode = .Chart
+    lang: Lang = .Ru
+    light: bool = false
+    depth: u64 = 4
+    hover: u64 = NONE
+    active: u64 = NONE
+    page: u64 = 0
+    cache: [LiveSector; 256] = [LiveSector {}; 256]
+    count: u64 = 0
+    omitted: bool = false
+    windows: bool = false
+    info: [DriveInfo;26] = [DriveInfo {};26]
+    path: [DisplayNode;4] = [DisplayNode {};4]
+    path_count: u64 = 0
+    parent: u64 = 0
+    rows: [DisplayNode;24] = [DisplayNode {};24]
+    rows_count: u64 = 0
+    next_page: bool = false
+    pending: LiveMsg = .Tick
+    has_pending: bool = false
+}
+@derive(Copy, Eq) pub enum LiveMsg {
+    Drive(u64), Start, Cancel, Tick, Open(u64), Hover(u64), Clear(u64), Up, Mode(Mode), Lang(Lang), Theme, Depth(i32), Page(i32)
+}
+fn live_cur(s: LiveState) -> u64 { s.current[s.drive] }
+fn live_ready(s: LiveState) -> bool {
+    let status=s.info[s.drive].status
+    (status==2 || status==3 || status==4) && s.info[s.drive].count>0
+}
+fn read_display(d:u64,i:u64) -> DisplayNode needs { ReadOnlyHost } {
+    let name=short_name(scan_name(d,i),90)
+    let b:[u8]=name
+    let n=DisplayNode {id:i,size:scan_node(d,i,3),allocated:scan_node(d,i,4),hue:scan_node(d,i,5),len:b.len()}
+    for k in 0..b.len() {n.name[k]=b[k]}
+    n
+}
+fn display(s:LiveState,i:u64) -> DisplayNode {
+    for k in 0..s.path_count {if s.path[k].id==i {return s.path[k]}}
+    for k in 0..s.rows_count {if s.rows[k].id==i {return s.rows[k]}}
+    for k in 0..s.count {if s.cache[k].id==i {return s.cache[k].data}}
+    DisplayNode {}
+}
+fn display_name(n:DisplayNode) -> str {std.text.from_utf8_lossy(n.name[0..n.len])}
+fn live_size(s:LiveState,i:u64) -> u64 {display(s,i).size}
+fn update_info(mut s:LiveState) needs { ReadOnlyHost } {
+    for d in 0..26u64 {
+        if (s.mask & (1u64<<d))!=0 {
+            s.info[d]=DriveInfo {status:scan_info(d,0),count:scan_info(d,1),skipped:scan_info(d,2),duplicates:scan_info(d,3),used:scan_info(d,4),total:scan_info(d,5)}
+        }
+    }
+}
+fn live_refresh(mut s: LiveState) needs { ReadOnlyHost } {
+    update_info(mut s)
+    s.count=0; s.omitted=false; s.rows_count=0; s.path_count=0; s.next_page=false
+    if !live_ready(s) {return}
+    let root=live_cur(s)
+    s.parent=scan_node(s.drive,root,0)
+    let i=root
+    while s.path_count<4 {
+        s.path[s.path_count]=read_display(s.drive,i)
+        s.path_count+=1
+        if i==0 {break}
+        i=scan_node(s.drive,i,0)
+    }
+    i=scan_node(s.drive,root,1)
+    let skipped=0u64
+    while i!=NONE && skipped<s.page*PAGE_SIZE {i=scan_node(s.drive,i,2);skipped+=1}
+    while i!=NONE && s.rows_count<PAGE_SIZE {
+        s.rows[s.rows_count]=read_display(s.drive,i)
+        s.rows_count+=1
+        i=scan_node(s.drive,i,2)
+    }
+    s.next_page=i!=NONE
+    s.cache[0]=LiveSector {id:root,a:0.0,b:1.0,data:s.path[0]}
+    s.count=1
+    let k=0u64
+    while k<s.count {
+        let p=s.cache[k]
+        k+=1
+        if p.level>=5 || p.data.size==0 {continue}
+        let cumulative=0.0
+        let id=scan_node(s.drive,p.id,1)
+        while id!=NONE {
+            let a=edge(p.a,p.b,cumulative,p.data.size.to_f64())
+            cumulative+=scan_node(s.drive,id,3).to_f64()
+            let b=edge(p.a,p.b,cumulative,p.data.size.to_f64())
+            if b-a<0.0008 || s.count>=SECTOR_LIMIT {s.omitted=true;break}
+            let data=read_display(s.drive,id)
+            s.cache[s.count]=LiveSector {id,a,b,level:p.level+1,hue:data.hue,data}
+            s.count+=1
+            id=scan_node(s.drive,id,2)
+        }
+    }
+}
+fn live_init(mask: u64) -> LiveState {
+    let s = LiveState { mask }
+    for i in 0..26u64 { if (mask & (1u64 << i)) != 0 { s.drive = i; break } }
+    s
+}
+fn live_pick(s: LiveState,x: f32,y: f32,diameter: f32) -> u64 {
+    if diameter <= 0.0 || s.count == 0 { return NONE }
+    let f = 2.0*CENTER/diameter.to_f64()
+    let px = x.to_f64()*f-CENTER
+    let py = y.to_f64()*f-CENTER
+    let r = std.f64.sqrt(px*px+py*py)
+    if r < INNER { return s.parent }
+    let band = ring(r,INNER,(OUTER-INNER)/s.depth.to_f64(),s.depth.to_i32())+1
+    if band <= 0 { return NONE }
+    let angle = std.f64.atan2(py,px)/TAU+0.25
+    if angle < 0.0 { angle += 1.0 }
+    for i in 1..s.count {
+        let q = s.cache[i]
+        if q.level == band.to_u64() && contains(q.a,q.b,angle) { return q.id }
+    }
+    NONE
+}
+fn live_update(mut s: LiveState, msg: LiveMsg) needs { ReadOnlyHost } {
+    match msg {
+        .Drive(d) => { if d<26 && (s.mask & (1u64<<d)) != 0 { s.drive=d; s.page=0; s.hover=NONE; live_refresh(mut s) } }
+        .Start => { if s.active==NONE && s.mask!=0 { s.current[s.drive]=0; s.hover=NONE; s.page=0; if start_scan(s.drive) { s.active=s.drive }; live_refresh(mut s) } }
+        .Cancel => { cancel_scan(); s.active=NONE; live_refresh(mut s) }
+        .Tick => { if s.active!=NONE { if !scan_step() { s.active=NONE; live_refresh(mut s) } else {update_info(mut s)} } }
+        .Open(i) => {
+            if live_ready(s) && i<scan_info(s.drive,1) {
+                if scan_node(s.drive,i,6)==1 { s.current[s.drive]=i; s.page=0; s.hover=NONE; live_refresh(mut s) } else { s.hover=i }
+            }
+        }
+        .Up => { if live_ready(s) { s.current[s.drive]=scan_node(s.drive,live_cur(s),0); s.page=0; s.hover=NONE; live_refresh(mut s) } }
+        .Hover(i) => s.hover=i
+        .Clear(i) => { if s.hover==i { s.hover=NONE } }
+        .Mode(m) => { s.mode=m; s.hover=NONE }
+        .Lang(l) => s.lang=l
+        .Theme => s.light=!s.light
+        .Depth(d) => { if d>0 && s.depth<5 { s.depth+=1 }; if d<0 && s.depth>1 { s.depth-=1 } }
+        .Page(p) => { if p>0 && s.next_page { s.page+=1 }; if p<0 && s.page>0 { s.page-=1 }; s.hover=NONE; live_refresh(mut s) }
+    }
+}
+fn live_color(h: u64) -> ui.Color {
+    let rgb: [u32;6] = [0xe2385f,0x3983dd,0x2bbfa4,0xe5ac43,0x9557db,0x27adc9]
+    ui.Color.from_rgb(rgb[h%6],1.0)
+}
+fn live_btn(mut v: ui.View<LiveMsg>,id: str,label: str,selected: bool,t: ui.Theme,msg: LiveMsg) {
+    let st=v.style(ui.Style { bg: .Some(if selected { t.accent } else { t.surface }), color: .Some(if selected { ui.Color.from_rgb(0xffffff,1.0) } else { t.text }), radius: 8.0, pad: ui.Insets.all(9.0), border: .Some(t.border), border_w: 1.0 })
+    v.button_styled(id,label,st,msg)
+}
+fn live_paint(s: LiveState,mut c: ui.canvas.Ctx,diameter: f32) {
+    let scale=diameter.to_f64()/(2.0*CENTER)
+    let step=(OUTER-INNER)/s.depth.to_f64()
+    let center=ui.canvas.Pt.new(diameter/2.0,diameter/2.0)
+    for i in 1..s.count {
+        let q=s.cache[i]
+        if q.level>s.depth { continue }
+        let radius=INNER+(q.level.to_f64()-0.5)*step
+        let gap=0.8/radius
+        let a=q.a*TAU-TAU/4.0+gap
+        let b=q.b*TAU-TAU/4.0-gap
+        if b<=a { continue }
+        let ink=if q.id==s.hover { ui.Color.from_rgb(0xf0c0cc,1.0) } else { ui.Color.mix_srgb(live_color(q.hue),ui.Color.from_rgb(0xffffff,1.0),(q.level.to_f32()-1.0)*0.11) }
+        ui.canvas.Ctx.arc(mut c,center,(radius*scale).to_f32(),a.to_f32(),b.to_f32(),ui.canvas.StrokeStyle { ink,width: ((step-2.5)*scale).to_f32() })
+    }
+}
+fn live_chart(s: LiveState,mut v: ui.View<LiveMsg>,t: ui.Theme,diameter:f32) {
+    let n=if s.hover!=NONE && s.hover<s.info[s.drive].count { s.hover } else { live_cur(s) }
+    let muted=v.style(ui.Style { color: .Some(t.muted),font: ui.Font.sized(12.0,ui.FACE_USER) })
+    let txt=v.style(ui.Style { color: .Some(t.text),font: ui.Font.sized(17.0,ui.FACE_SEMIBOLD) })
+    v.col("chart",ui.Box { w:.Fill,h:.Fill,align:.Center,justify:.Center,gap:5.0 }) { mut v =>
+        v.stack("wheelbox",ui.Box { w:.Fixed(diameter),h:.Fixed(diameter) }) { mut v =>
+            v.canvas("wheel",ui.Size { w:diameter,h:diameter },|mut c,_| { live_paint(s,mut c,diameter) })
+            v.on_input(|move ev| {
+                match ev.kind {
+                    .Down { button:.Left,.. } => { let i=live_pick(s,ev.x,ev.y,diameter); if i==NONE { .Pass } else { .Send(.Open(i)) } }
+                    .Move => { let hit=live_pick(s,ev.x,ev.y,diameter); let i=if hit==s.parent {NONE} else {hit}; if i==s.hover { .Pass } else { .Send(.Hover(i)) } }
+                    .Leave => .Send(.Hover(NONE))
+                    _ => .Pass
+                }
+            })
+            v.col("center",ui.Box { w:.Fill,h:.Fill,align:.Center,justify:.Center,gap:4.0 }) { mut v =>
+                v.decorative()
+                if diameter>=220.0 {
+                    v.text("name",short_name(display_name(display(s,n)),20),muted)
+                    v.text("size",size_label(live_size(s,n),s.lang),txt)
+                }
+                v.text("percent",percent_text(live_size(s,n),live_size(s,live_cur(s)),s.lang),muted)
+            }
+        }
+        v.text("caption","${short_name(display_name(display(s,n)),40)} · ${size_label(live_size(s,n),s.lang)}",muted)
+    }
+}
+fn live_entries(s: LiveState,mut v: ui.View<LiveMsg>,t: ui.Theme,width:f32) {
+    let muted=v.style(ui.Style {color:.Some(t.muted)})
+    let txt=v.style(ui.Style {color:.Some(t.text),font:ui.Font.sized(15.0,ui.FACE_SEMIBOLD)})
+    let n=live_cur(s)
+    v.col("entry_panel",ui.Box {w:.Fixed(width),h:.Fill,gap:6.0}) { mut v =>
+        v.scroll("entries",ui.Box {w:.Fill,h:.Fill}) { mut v =>
+            v.col("entry_rows",ui.Box {gap:8.0}) { mut v =>
+                if s.rows_count==0 { v.text("empty",tr(.Empty,s.lang),muted) }
+                for k in 0..s.rows_count {
+                    let i=s.rows[k].id
+                    let size=live_size(s,i)
+                    let st=v.style(ui.Style {bg:.Some(if s.hover==i {ui.Color.mix_srgb(t.surface,live_color(display(s,i).hue),0.17)} else {t.surface}),radius:10.0,pad:ui.Insets.all(10.0),border:.Some(t.border),border_w:1.0})
+                    let bar=v.style(ui.Style {bg:.Some(live_color(display(s,i).hue)),radius:2.0})
+                    v.col("entry${i}",ui.Box {gap:5.0,style:st}) { mut v =>
+                        v.row("label",ui.Box {align:.Center,gap:8.0}) { mut v =>
+                            v.rect("swatch",ui.Box {w:.Fixed(10.0),h:.Fixed(10.0),style:bar})
+                            v.text("name",short_name(display_name(display(s,i)),40),txt)
+                            v.space()
+                            v.text("size",size_label(size,s.lang),muted)
+                        }
+                        let total=live_size(s,n)
+                        let w=if total==0 {0.0} else {bounded(width-30.0,0.0,width)*(size.to_f64()/total.to_f64()).to_f32()}
+                        v.rect("bar",ui.Box {w:.Fixed(w),h:.Fixed(4.0),style:bar})
+                    }
+                    v.on_click(.Open(i))
+                    v.on_input(|move ev| { match ev.kind { .Move => if s.hover==i { .Pass } else { .Send(.Hover(i)) }, .Leave => .Send(.Clear(i)), _ => .Pass } })
+                }
+            }
+        }
+        v.row("pages",ui.Box {align:.Center,gap:5.0}) { mut v =>
+            if s.page>0 { live_btn(mut v,"prev",tr(.PrevPage,s.lang),false,t,.Page(-1)) }
+            v.text("page","${s.page+1}",muted)
+            v.space()
+            if s.next_page { live_btn(mut v,"next",tr(.NextPage,s.lang),false,t,.Page(1)) }
+        }
+    }
+}
+fn live_drives(s: LiveState,mut v: ui.View<LiveMsg>,t: ui.Theme,width:f32) {
+    let muted=v.style(ui.Style {color:.Some(t.muted)})
+    v.scroll("drives",ui.Box {w:.Fixed(width),h:.Fill}) { mut v =>
+        v.col("volumes",ui.Box {gap:9.0}) { mut v =>
+            v.text("heading",tr(.Drives,s.lang),muted)
+            for d in 0..26u64 {
+                if (s.mask & (1u64<<d))==0 {continue}
+                live_btn(mut v,"drive${d}",drive_label(d,s.windows),s.drive==d,t,.Drive(d))
+                let used=s.info[d].used
+                let total=s.info[d].total
+                v.text("capacity${d}","${size_label(used,s.lang)} / ${size_label(total,s.lang)}",muted)
+                let st=v.style(ui.Style {bg:.Some(if s.drive==d {t.accent} else {live_color(1)}),radius:2.0})
+                let w=if total==0 {0.0} else {(width-12.0)*(used.to_f64()/total.to_f64()).to_f32()}
+                v.rect("progress${d}",ui.Box {w:.Fixed(w),h:.Fixed(5.0),style:st})
+            }
+        }
+    }
+}
+pub fn draw_live(s: LiveState,mut v: ui.View<LiveMsg>) {
+    let t=if s.light {ui.Theme.light()} else {ui.Theme.dark()}
+    let root=v.style(ui.Style {bg:.Some(t.bg),pad:ui.Insets.all(16.0)})
+    let txt=v.style(ui.Style {color:.Some(t.text),font:ui.Font.sized(23.0,ui.FACE_SEMIBOLD)})
+    let muted=v.style(ui.Style {color:.Some(t.muted)})
+    let layout=layout_for(s.mode,v.width(),if live_ready(s) {v.height()-56.0} else {v.height()})
+    let status=s.info[s.drive].status
+    v.col("root",ui.Box {w:.Fill,h:.Fill,gap:12.0,style:root}) { mut v =>
+        v.row("header",ui.Box {align:.Center,gap:8.0}) { mut v =>
+            v.text("brand","BloodCell",txt)
+            v.text("version","0.1.0",muted)
+            v.space()
+            live_btn(mut v,"en","EN",s.lang==.En,t,.Lang(.En))
+            live_btn(mut v,"ru","RU",s.lang==.Ru,t,.Lang(.Ru))
+            live_btn(mut v,"fr","FR",s.lang==.Fr,t,.Lang(.Fr))
+            live_btn(mut v,"theme",tr(if s.light {.Dark} else {.Light},s.lang),false,t,.Theme)
+        }
+        v.row("navigation",ui.Box {align:.Center,gap:8.0}) { mut v =>
+            if live_ready(s) && live_cur(s)!=0 {live_btn(mut v,"up",tr(.Up,s.lang),false,t,.Up)}
+            if s.active==NONE && s.mask!=0 {live_btn(mut v,"start",tr(if status==0 {.StartScan} else {.Rescan},s.lang),true,t,.Start)}
+            else if s.active!=NONE {live_btn(mut v,"cancel",tr(.CancelScan,s.lang),true,t,.Cancel)}
+            v.space()
+            live_btn(mut v,"chart",tr(.Chart,s.lang),s.mode==.Chart,t,.Mode(.Chart))
+            live_btn(mut v,"list",tr(.List,s.lang),s.mode==.List,t,.Mode(.List))
+            live_btn(mut v,"both",tr(.Both,s.lang),s.mode==.Both,t,.Mode(.Both))
+        }
+        v.row("path",ui.Box {align:.Center,gap:6.0}) { mut v =>
+            if live_ready(s) {
+                let k=s.path_count
+                if s.path[k-1].id!=0 {live_btn(mut v,"root_path",drive_label(s.drive,s.windows),false,t,.Open(0));v.text("dots","…",muted)}
+                while k>0 {
+                    k-=1
+                    let item=s.path[k]
+                    let id=item.id
+                    if id==live_cur(s) {v.text("current",short_name(display_name(item),24),txt)}
+                    else {live_btn(mut v,"crumb${id}",short_name(display_name(item),12),false,t,.Open(id));v.text("sep${id}","›",muted)}
+                }
+            } else if s.mask!=0 {v.text("current",drive_label(s.drive,s.windows),txt)}
+        }
+        v.row("body",ui.Box {h:.Fill,gap:18.0}) { mut v =>
+            live_drives(s,mut v,t,layout.drives)
+            if !live_ready(s) {
+                v.col("status",ui.Box {w:.Fill,h:.Fill,align:.Center,justify:.Center,gap:10.0}) { mut v =>
+                    let key: Key=if s.mask==0 {.NoVolumes} else if status==1 {.Scanning} else if status==4 {.FailedScan} else {.SelectScan}
+                    v.text("message",tr(key,s.lang),txt)
+                    if status==1 {v.text("scanned","${tr(.Objects,s.lang)}: ${s.info[s.drive].count}",muted);v.text("skipped","${tr(.Skipped,s.lang)}: ${s.info[s.drive].skipped}",muted)}
+                }
+            } else if layout.stacked {
+                v.col("stacked",ui.Box {w:.Fill,h:.Fill,gap:10.0}) { mut v =>
+                    v.col("top",ui.Box {h:.Fixed(layout.diameter+38.0)}) { mut v => live_chart(s,mut v,t,layout.diameter) }
+                    live_entries(s,mut v,t,layout.list)
+                }
+            } else if s.mode==.Chart {live_chart(s,mut v,t,layout.diameter)}
+            else {live_entries(s,mut v,t,layout.list)}
+        }
+        if live_ready(s) {
+            let n=if s.hover<s.info[s.drive].count {s.hover} else {live_cur(s)}
+            v.text("details","${tr(.Logical,s.lang)}: ${size_label(live_size(s,n),s.lang)} · ${tr(.Allocated,s.lang)}: ${size_label(display(s,n).allocated,s.lang)}",muted)
+            let key: Key=if status==3 {.CancelledScan} else if status==4 {.FailedScan} else {.DoneScan}
+            v.text("result","${tr(key,s.lang)} · ${tr(.Objects,s.lang)}: ${s.info[s.drive].count} · ${tr(.Skipped,s.lang)}: ${s.info[s.drive].skipped} · ${tr(.Duplicates,s.lang)}: ${s.info[s.drive].duplicates}",muted)
+        }
+        v.row("footer",ui.Box {align:.Center,gap:8.0}) { mut v =>
+            v.text("readonly",tr(.ReadOnly,s.lang),muted)
+            v.space()
+            if s.mode!=.List {live_btn(mut v,"less","−",false,t,.Depth(-1));v.text("depth","${tr(.Depth,s.lang)} ${s.depth}",muted);live_btn(mut v,"more","+",false,t,.Depth(1))}
+        }
+        if s.omitted && s.mode!=.List {v.text("limited",tr(.LimitedChart,s.lang),muted)}
+        v.text("motto","See everything. Touch nothing.",muted)
+    }
+}
+fn live_on(mut s:LiveState,move msg:LiveMsg,mut _cmds:ui.Cmds<LiveMsg>) {
+    s.pending=msg
+    s.has_pending=true
+}
+fn live_shell(s:LiveState,mut sh:ui.app.Shell<ui.app.Main,LiveMsg>) {
+    sh.window_with(ui.app.MAIN,"BloodCell",ui.app.WindowSpec {kind:.Standard {initial_size:ui.Size {w:START_W,h:START_H},min:.Some(ui.Size {w:MIN_W,h:MIN_H})}})
+    if s.active!=NONE {sh.every("scan",std.time.millis(10),.Tick)}
+}
+fn live_draw_main(_id:ui.app.Main,s:LiveState,mut v:ui.View<LiveMsg>) {draw_live(s,mut v)}
+pub fn run_live() -> u8 needs { ui.WindowHost, ReadOnlyHost } {
+    let r=ui.app.Runner.open<ui.app.Main,LiveMsg>()
+    defer r.close()
+    defer dispose_scan()
+    let s=live_init(discover())
+    s.windows=scan_info(0,6)==1
+    update_info(mut s)
+    let opened=false
+    while r.next(mut s,live_shell,live_draw_main,live_on) {
+        if !r.is_open(ui.app.MAIN) {return if opened {0u8} else {2u8}}
+        opened=true
+        if s.has_pending {
+            let msg=s.pending
+            s.has_pending=false
+            live_update(mut s,msg)
+            r.invalidate_all()
+            r.wake_now()
+        }
+    }
+    if opened {0u8} else {2u8}
+}
+test "live state chooses first present volume" {
+    assert live_init(4).drive==2
+    assert live_init(24).drive==3
+    assert live_init(0).mask==0
+}
+test "live chart and list leave room at minimum window" {
+    let s=LiveState {mask:1,mode:.Both}
+    s.info[0]=DriveInfo {status:2,count:2}
+    s.path[0]=DisplayNode {id:0,size:123}
+    s.path_count=1
+    s.rows[0]=DisplayNode {id:1,size:123}
+    s.rows_count=1
+    s.cache[0]=LiveSector {id:0,a:0.0,b:1.0,data:s.path[0]}
+    s.cache[1]=LiveSector {id:1,a:0.0,b:1.0,level:1,data:s.rows[0]}
+    s.count=2
+    let w=ui.Scene.open<LiveMsg>(512,MIN_W,MIN_H)
+    let sh=ui.Window.headless(.Dark)
+    w.prefer(.Instant)
+    let _=w.step_with(s,mut sh,ui.OutlineText {},draw_live)
+    let root=ui.Id.root().child("root")
+    let stack=root.child("body").child("stacked")
+    let .Some(wheel)=w.rect_of(stack.child("top").child("chart").child("wheelbox")) else {assert false;return}
+    let .Some(list)=w.rect_of(stack.child("entry_panel")) else {assert false;return}
+    let .Some(footer)=w.rect_of(root.child("footer")) else {assert false;return}
+    assert wheel.w>85.0 && wheel.y+wheel.h<=list.y
+    assert list.h>35.0 && list.y+list.h<=footer.y+0.01
+}
