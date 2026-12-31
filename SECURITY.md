@@ -1,77 +1,82 @@
-# Политика доступа BloodCell
+# BloodCell access policy
 
-0.0.1 работает с константными данными. Модуль Wasm не имеет импортов. Страница не запрашивает доступ к файлам, не сохраняет состояние, не отправляет данные. Действия браузера и запись результатов сборки инструментами разработки вне области этой гарантии.
+Version 0.0.1 uses constant data. The Wasm module has no imports. The page does not request file access, persist state, or transmit data. Browser operations and the build tools' output files are outside the scope of this guarantee.
 
-## Обязательные ограничения будущего сканера
-- ReadOnlyFs выдаёт только перечисление и метаданные. Не читать содержимое пользовательских файлов, не загружать облачные файлы. Не запрашивать запись, удаление, переименование, изменение прав или атрибутов. Никаких команд очистки, телеметрии, записи настроек, журналов, реестра или экспорта.
-- Единственное исключение для записи — отключаемое автосохранение завершённых снимков. Только SnapshotStore создаёт собственные каталоги и новые снимки внутри LocalAppData/BloodCell/snapshots на Windows. Не принимать произвольных путей. Не перезаписывать существующие файлы. При невозможности проверить расположение продолжать без записи.
-- Привязать операции к проверенным дескрипторам каталогов. Отказывать при перенаправлениях, ссылках и подменах. Проверка текстового префикса пути недостаточна. Исключать хранилище из обхода. Пути в снимках конфиденциальны.
-- Сканер и интерфейс не получают возможностей записи. Перед выпуском проверить ограничения на уровне ОС и трассировку операций, включая работу без прав администратора, защищённые носители, отмену, подмену пути и отключённое автосохранение. Ни один флаг не может расширять права. До проверки не объявлять изоляцию реализованной.
+## Mandatory restrictions for the future scanner
 
-## Версия 0.0.2
-Native UI работает с синтетическими данными. Пакет разрешает только Env для проверки аргументов (не предоставляет Fs, Net или Process). Использует FFI исключительно через штатную графическую библиотеку UI. До открытия окна приложение отклоняет все аргументы. В частности, штатный `--headless-render` не доступен через BloodCell. Не добавлять экспериментальные флаги записи в выпускаемый код.
-Нативная библиотека и драйверы не ограничены манифестом Blood. Не утверждать системную гарантию до трассировки и изоляции. Снимки не реализованы; никакое приложение не должно сохранять настройки, кэш или журналы самостоятельно.
+- ReadOnlyFs provides only enumeration and metadata. Never read user file contents or download cloud files. Never request permission to write, delete, rename, or change permissions or attributes. No cleanup commands, telemetry, settings persistence, logs, registry writes, or exports.
+- The sole exception to the write prohibition is optional, disableable autosaving of completed snapshots. Only SnapshotStore may create its own directories and new snapshots under LocalAppData/BloodCell/snapshots on Windows. Do not accept arbitrary paths. Never overwrite existing files. If the destination cannot be verified, continue without writing.
+- Bind operations to verified directory handles. Reject redirections, links, and path substitutions. Checking a textual path prefix is insufficient. Exclude the snapshot store from scanning. Paths stored in snapshots are confidential.
+- The scanner and interface must not receive write capabilities. Before release, verify operating system restrictions and trace operations, including unprivileged execution, write-protected media, cancellation, path substitution, and disabled autosaving. No flag may expand permissions. Do not claim that isolation has been implemented before verification.
 
-## Версия 0.0.3
-Изменены компоновка, навигация и управление геометрией окна через штатный WindowHost. Не добавлены права, операции с файлами или параметры запуска. Размеры сохраняются исключительно в оперативной памяти.
+## Version 0.0.2
 
-## Версия 0.0.4
-Удалено программное управление геометрией окна; штатные начальные и минимальные размеры задаются при открытии. Другие возможности и ограничения не изменены.
+The native UI uses synthetic data. The package grants only Env to inspect arguments (not Fs, Net, or Process). It uses FFI exclusively through the standard UI graphics library. The application rejects all arguments before opening a window. In particular, the standard `--headless-render` option is unavailable through BloodCell. Do not add experimental write flags to released code.
 
+The Blood manifest does not confine native libraries or drivers. Do not claim an operating-system guarantee until tracing and isolation have been verified. Snapshots are not implemented; the application must not independently persist settings, caches, or logs.
 
-## Версия 0.1.0
+## Version 0.0.3
 
-Манифест по-прежнему не разрешает Fs, Net, Process. Добавлен собственный FFI ReadOnlyHost из восьми именованных операций: обнаружение, начало по индексу тома, шаг, отмена, освобождение ОЗУ, поля состояния, поля узла, копирование имени в буфер ОЗУ. Внешний интерфейс не принимает путь и не возвращает дескрипторы. UI-обработчики не получают этот сервис: только верхний цикл вызывает его, а рисование использует подготовленные данные. Все аргументы запуска отвергаются.
+Layout, navigation, and window geometry control have changed through the standard WindowHost. No permissions, file operations, or launch arguments have been added. Dimensions are held only in memory.
 
-Windows NTFS: корневой дескриптор открывается с FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE и OPEN_EXISTING, без прав записи или чтения содержимого обычных файлов. Дочерний каталог открывается относительно уже открытого родителя NtCreateFile/FILE_OPEN, FILE_DIRECTORY_FILE и FILE_OPEN_REPARSE_POINT. После открытия сверяются идентификатор, том и атрибуты. Записи каталога с reparse/offline/recall пропускаются. Сетевые и оптические тома не включены. Linux: O_RDONLY | O_DIRECTORY | O_NOFOLLOW, fstatat(AT_SYMLINK_NOFOLLOW), openat, сверка устройства, inode и mount ID (при отсутствии mount ID отказ). Другие POSIX-системы не проверены. Метаданные обычных файлов не требуют открытия их содержимого. Сканер не выполняет вызовов записи. Отдельный тестовый вход произвольного каталога доступен только при BC_TEST, в манифест не включён.
+## Version 0.0.4
 
-Это не защита от произвольного машинного кода и не обещание отсутствия всех изменений на носителе: ОС может обновлять собственные метаданные, оконный хост/драйвер остаётся в том же процессе, абсолютные ограничения на уровне ОС пока не подтверждены. Windows-трассировка ещё необходима. Автосохранение отсутствует. Нет права записи даже в AppData.
+Programmatic window geometry control has been removed; standard initial and minimum dimensions are set when opening the window. All other capabilities and restrictions remain unchanged.
 
-## Версия 0.1.1
+## Version 0.1.0
 
-Набор из восьми операций ReadOnlyHost не изменился. Шаг обхода принимает лимит времени в микросекундах, запуск сканирования повторно запрашивает объём тома. Добавлено только чтение монотонных часов (clock_gettime, QueryPerformanceCounter). Новых открытий, прав и вызовов записи нет.
+The manifest still does not grant Fs, Net, or Process. A dedicated ReadOnlyHost FFI service adds eight named operations: discovery, start by volume index, traversal step, cancellation, memory release, state fields, node fields, and copying a name into a memory buffer. Its external interface neither accepts a path nor returns handles. UI handlers do not receive this service: only the top-level loop calls it, while rendering uses prepared data. All launch arguments are rejected.
 
-## Версия 0.1.2
+Windows NTFS: the root handle is opened with FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE and OPEN_EXISTING, without write access or access to ordinary file contents. A child directory is opened relative to its already-open parent using NtCreateFile/FILE_OPEN, FILE_DIRECTORY_FILE, and FILE_OPEN_REPARSE_POINT. After opening, the identifier, volume, and attributes are checked. Directory entries with reparse/offline/recall attributes are skipped. Network and optical volumes are excluded. Linux: O_RDONLY | O_DIRECTORY | O_NOFOLLOW, fstatat(AT_SYMLINK_NOFOLLOW), openat, and verification of the device, inode, and mount ID (reject if mount ID is unavailable). Other POSIX systems have not been tested. Ordinary file metadata can be obtained without opening file contents. The scanner makes no write calls. A separate arbitrary-directory entry point is available only under BC_TEST and is excluded from the manifest.
 
-Изменены отрисовка, подсчёт секторов и частота проверки времени. Набор операций ReadOnlyHost, права и обращения к диску не изменились.
+This is not protection against arbitrary machine code or a promise that no storage changes can occur: the OS may update its own metadata, the window host/driver remains in the same process, and absolute operating-system restrictions have not yet been verified. Windows system-call tracing is still required. Autosaving is absent. There is no write permission even in AppData.
 
-## Версия 0.2.0a1
+## Version 0.1.1
 
-Обход перенесён в один рабочий поток внутри того же процесса; это не изоляция и не отдельные права. Операций ReadOnlyHost по-прежнему восемь, `bc_step` заменена на `bc_poll` без аргументов. Права, флаги открытия и проверки каталогов не изменились. Добавлены только вызовы создания и ожидания потока, паузы и маски сигналов.
+The eight ReadOnlyHost operations are unchanged. The traversal step accepts a time limit in microseconds; starting a scan queries volume capacity again. The only addition is reading monotonic clocks (clock_gettime, QueryPerformanceCounter). No new opens, access rights, or write calls exist.
 
-Интерфейс вызывает все операции из одного потока. Пока поток работает, `bc_node` и `bc_name` для его тома возвращают пустой ответ; доступны лишь атомарные счётчики. Дерево становится видимым после присоединения потока. Если при выходе системный вызов завис, память намеренно не освобождается: её вернёт ОС.
+## Version 0.1.2
 
-## Версия 0.2.0a2
+Rendering, sector calculations, and the frequency of time checks have changed. ReadOnlyHost operations, permissions, and disk access remain unchanged.
 
-Операций ReadOnlyHost стало десять: добавлены `bc_child` (ребёнок папки по номеру) и `bc_volume` (имя тома). Обе только читают ОЗУ. Путей снаружи интерфейс по-прежнему не принимает.
+## Version 0.2.0a1
 
-Linux: для списка томов читается `/proc/self/mountinfo` с флагами O_RDONLY | O_CLOEXEC. Это таблица ядра, а не файл пользователя; она остаётся единственным читаемым файлом. В список попадают только локальные файловые системы из фиксированного перечня. При запуске сканирования mount ID открытого каталога сверяется с таблицей.
+Traversal has moved to one worker thread within the same process; this is not isolation or a separate set of permissions. ReadOnlyHost still has eight operations; `bc_step` has been replaced with `bc_poll`, which takes no arguments. Permissions, open flags, and directory checks are unchanged. Only thread creation and joining, delays, and signal masks have been added.
 
-Windows: обычные файлы по-прежнему не открываются, в том числе облачные; их размеры берутся из записи каталога. Облачный каталог открывается, только если у него нет признаков RECALL и OFFLINE, иначе он пропускается с причиной «облачные папки». Рабочий поток просит систему не скрывать признаки заглушек (`RtlSetThreadPlaceholderCompatibilityMode`); это настройка самого потока, на диск она не влияет. На Windows это подтверждено поддельным облачным клиентом (0.2.0a5): во время сканирования он не получил ни одного запроса. На настоящем OneDrive поведение не проверено.
+The interface calls all operations from one thread. While the worker is running, `bc_node` and `bc_name` return an empty response for its volume; only atomic counters are available. The tree becomes visible after the worker has been joined. If a system call hangs during shutdown, memory is intentionally not freed; the OS will reclaim it.
 
-## Версия 0.2.0a3
+## Version 0.2.0a2
 
-Операций ReadOnlyHost одиннадцать: добавлена `bc_volumes`, она возвращает наборы томов из ОЗУ. `bc_discover` теперь только запускает опрос и сразу возвращается; её можно вызвать повторно кнопкой «Обновить», но не во время сканирования.
+ReadOnlyHost now has ten operations: `bc_child` (child of a directory by index) and `bc_volume` (volume name) have been added. Both only read memory. The external interface still accepts no paths.
 
-Размеры каждого тома запрашивает отдельный короткий поток. В Linux это `statvfs` по пути из таблицы монтирования, в Windows — `GetDriveTypeW`, `GetVolumeInformationW` (серийный номер, чтобы заметить замену диска) и `GetDiskFreeSpaceExW`. Файлы и каталоги поток не открывает. `SetThreadErrorMode` отключает системное окно о пустом дисководе только для этого потока. Если диск завис, поток остаётся ждать, а при выходе его завершает ОС.
+Linux: the volume list is obtained by reading `/proc/self/mountinfo` with O_RDONLY | O_CLOEXEC. This is a kernel table, not a user file; it remains the only file read. Only local filesystems from a fixed allowlist are included in the list. At scan start, the mount ID of the opened directory is checked against the table.
 
-Эффект `needs { ReadOnlyHost }` ограничивает код на Blood: какие операции он вообще может вызвать. Код на C за этой границей и решения других процессов, например клиента OneDrive, компилятор Blood не видит, поэтому запрет скачивания эффектом не доказать. Он держится на том, что сканер не открывает файлы и не открывает папки с признаками RECALL и OFFLINE.
+Windows: ordinary files, including cloud files, are still not opened; their sizes are taken from directory entries. A cloud directory is opened only if it has neither RECALL nor OFFLINE flags; otherwise it is skipped under the “cloud folders” category. The worker asks the system not to hide placeholder flags (`RtlSetThreadPlaceholderCompatibilityMode`); this is a thread setting and does not affect the disk. On Windows this was confirmed with a simulated cloud client (0.2.0a5): it received no requests during scanning. Actual OneDrive behavior has not been tested.
 
-## Версия 0.2.0a4
+## Version 0.2.0a3
 
-Операции, права и обращения к диску в программе не изменились. Вход для произвольной папки в Windows собирается только при BC_TEST, как и в Linux, и в манифест не входит.
+ReadOnlyHost has eleven operations: `bc_volumes` has been added to return sets of volumes from memory. `bc_discover` now only starts discovery and returns immediately; it may be called again using the Refresh button, but not during a scan.
 
-`tests/fake_cloud.c` — отдельная тестовая программа, в BloodCell она не включается. В отличие от сканера она пишет: создаёт и удаляет свою папку в TEMP и временно регистрирует её как облачную. Очистка в этой версии была небезопасной: она удаляла файлы по имени, в том числе из папки, которая существовала до запуска.
+A separate short-lived thread queries each volume's capacity. On Linux this is `statvfs` on a path from the mount table; on Windows it is `GetDriveTypeW`, `GetVolumeInformationW` (the serial number identifies volume replacement), and `GetDiskFreeSpaceExW`. The thread does not open files or directories. `SetThreadErrorMode` suppresses the system dialog for an empty drive only for that thread. If a disk hangs, the thread continues waiting and the OS terminates it when the application exits.
 
-## Версия 0.2.0a5
+The `needs { ReadOnlyHost }` effect limits which operations Blood code can call. The Blood compiler cannot inspect the C code beyond this boundary or the decisions of other processes, such as OneDrive. Therefore, the effect cannot prove that downloads will not occur. This restriction relies on the scanner not opening files or directories with RECALL and OFFLINE flags.
 
-Программа не изменилась, исправлена очистка в `tests/fake_cloud.c`. Папка создаётся заново при каждом запуске: `CreateDirectoryW` отказывает, если имя уже занято, в том числе ссылкой. Для всего созданного запоминается номер файла на томе. При очистке каждый объект открывается сам, без перехода по точке перенаправления, его номер сверяется, и удаление идёт через тот же дескриптор. Что не совпало, остаётся на месте, папки удаляются только пустыми. Облачные файлы сами являются точками перенаправления, поэтому проверять одно лишь их отсутствие было бы нельзя. Временный исполняемый файл лежит в собственной новой папке.
+## Version 0.2.0a4
 
-Если тест прервать принудительно, его папка и регистрация могут остаться; следующий запуск их не трогает.
+The application's operations, permissions, and disk access are unchanged. The Windows arbitrary-directory entry point is compiled only with BC_TEST, as on Linux, and is not included in the manifest.
 
-## Версия 0.2.0
+`tests/fake_cloud.c` is a separate test program; it is not included in BloodCell. Unlike the scanner, it writes: it creates and removes its own folder in TEMP and temporarily registers it as a cloud folder. Cleanup in this version was unsafe: it deleted files by name, including files in a folder that existed before the test started.
 
-Операции, права и обращения к диску в программе не изменились. Иконку в исполняемый файл Windows встраивает компилятор Blood по полю `windows.icon` манифеста, при работе отдельный файл не нужен. `add-to-menu.sh` — отдельный сценарий, который запускают вручную: он пишет в домашнюю папку два файла (ярлык и иконку), а чужие файлы с такими именами не заменяет и не удаляет.
+## Version 0.2.0a5
 
-## Подготовка первого публичного коммита
-Удалена реакция диаграммы на вращение колёсика. Изменения прав и FFI не вносились; ограничения версии 0.1.0 остаются в силе. Проверка работы предыдущей сборки на Windows пользователем не заменяет проверку системных вызовов и не является доказательством полной изоляции.
+The application has not changed; cleanup in `tests/fake_cloud.c` has been fixed. A fresh directory is created for each run: `CreateDirectoryW` fails if the name is already occupied, including by a link. The file identifier on the volume is recorded for every created object. During cleanup, each object itself is opened without following its reparse point, its identifier is checked, and deletion uses the same handle. Any object whose identifier does not match is left in place; directories are removed only if empty. Cloud files are themselves reparse points, so simply checking for the absence of reparse points would be incorrect. The temporary executable is placed in its own new directory.
+
+If the test is forcibly interrupted, its directory and registration may remain. Subsequent runs do not touch them.
+
+## Version 0.2.0
+
+Application operations, permissions, and disk access have not changed. The Blood compiler embeds the Windows icon into the executable using the manifest's `windows.icon` field; no separate icon file is needed at runtime. `add-to-menu.sh` is a separate script that the user runs explicitly: it writes two files (a shortcut and an icon) in the home directory without replacing or removing unrelated files with the same names.
+
+## Preparation of the first public commit
+
+The chart no longer reacts to mouse-wheel rotation. Permissions and FFI are unchanged, and the restrictions of version 0.1.0 remain in force. The user's verification of the previous build on Windows does not replace system-call tracing or prove complete isolation.

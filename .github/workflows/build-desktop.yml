@@ -1,0 +1,225 @@
+name: Build desktop packages
+
+"on":
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Source tag or commit SHA (empty builds the selected branch)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows
+            runner: windows-2025
+            arch: x86_64
+            cpu: x86-64
+            blood_archive: blood-0.0.28-windows-x86_64.zip
+            blood_sha256: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
+          - label: Windows
+            runner: windows-2025
+            arch: x86_64-v3
+            cpu: x86-64-v3
+            blood_archive: blood-0.0.28-windows-x86_64.zip
+            blood_sha256: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
+          - label: Linux
+            runner: ubuntu-24.04
+            arch: x86_64
+            cpu: x86-64
+            blood_archive: blood-0.0.28-linux-x86_64.tar.gz
+            blood_sha256: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
+            wgpu_archive: wgpu-linux-x86_64-release.zip
+            wgpu_sha256: 95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
+          - label: Linux
+            runner: ubuntu-24.04
+            arch: x86_64-v3
+            cpu: x86-64-v3
+            blood_archive: blood-0.0.28-linux-x86_64.tar.gz
+            blood_sha256: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
+            wgpu_archive: wgpu-linux-x86_64-release.zip
+            wgpu_sha256: 95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
+          - label: Linux
+            runner: ubuntu-24.04-arm
+            arch: aarch64
+            cpu: ''
+            blood_archive: blood-0.0.28-linux-arm64.tar.gz
+            blood_sha256: 657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce
+            wgpu_archive: wgpu-linux-aarch64-release.zip
+            wgpu_sha256: 015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a
+    env:
+      BLOOD_VERSION: '0.0.28'
+      WGPU_VERSION: '29.0.1.1'
+      BLOOD_TOOLCHAIN: local
+      BLOOD_TOOLCHAIN_AUTO: '0'
+      PACKAGE_ARCH: ${{ matrix.arch }}
+      PACKAGE_CPU: ${{ matrix.cpu }}
+      BLOOD_ARCHIVE: ${{ matrix.blood_archive }}
+      BLOOD_SHA256: ${{ matrix.blood_sha256 }}
+      WGPU_ARCHIVE: ${{ matrix.wgpu_archive }}
+      WGPU_SHA256: ${{ matrix.wgpu_sha256 }}
+    steps:
+      - name: Check out packaging configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: packaging
+          sparse-checkout: |
+            .github/scripts
+            .github/licenses
+          persist-credentials: false
+
+      - name: Check out BloodCell sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Download and verify Blood (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP $env:BLOOD_ARCHIVE
+          $root = Join-Path $env:RUNNER_TEMP 'blood-toolchain'
+          $url = "https://github.com/anomalyco/blood/releases/download/v$env:BLOOD_VERSION/$env:BLOOD_ARCHIVE"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:BLOOD_SHA256) {
+            throw 'Blood archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          if (!(Test-Path -LiteralPath "$root/bin/blood.exe" -PathType Leaf) -or
+              !(Test-Path -LiteralPath "$root/share/blood/std-store/sysroot.k2" -PathType Leaf)) {
+            throw 'Incomplete Blood release archive'
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value "$root/bin" -Encoding utf8
+
+      - name: Install Linux native dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-19 lld-19 libwayland-dev libxcb1-dev libxcb-randr0-dev \
+            libxkbcommon-dev libfreetype-dev libharfbuzz-dev libfontconfig1-dev \
+            libdbus-1-dev libvulkan-dev mesa-vulkan-drivers xvfb xauth xdotool patchelf unzip
+          if [[ "$PACKAGE_ARCH" == x86_64 ]]; then
+            sudo apt-get install -y --no-install-recommends qemu-user
+          fi
+          mkdir -p "$RUNNER_TEMP/blood-bin"
+          ln -s "$(command -v clang-19)" "$RUNNER_TEMP/blood-bin/clang"
+          ln -s "$(command -v ld.lld-19)" "$RUNNER_TEMP/blood-bin/ld.lld"
+          echo "$RUNNER_TEMP/blood-bin" >> "$GITHUB_PATH"
+
+      - name: Download and verify Blood and wgpu-native (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/$BLOOD_ARCHIVE" -o "$BLOOD_ARCHIVE"
+          printf '%s  %s\n' "$BLOOD_SHA256" "$BLOOD_ARCHIVE" | sha256sum --check --strict
+          mkdir blood-toolchain
+          tar -xzf "$BLOOD_ARCHIVE" -C blood-toolchain
+          test -x blood-toolchain/blood
+          test -s blood-toolchain/std-store/sysroot.k2
+          echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/gfx-rs/wgpu-native/releases/download/v$WGPU_VERSION/$WGPU_ARCHIVE" -o "$WGPU_ARCHIVE"
+          printf '%s  %s\n' "$WGPU_SHA256" "$WGPU_ARCHIVE" | sha256sum --check --strict
+          unzip -q "$WGPU_ARCHIVE" -d wgpu-native
+          test -f wgpu-native/lib/libwgpu_native.so
+          test -f wgpu-native/include/webgpu/webgpu.h
+          test -f wgpu-native/include/webgpu/wgpu.h
+          sudo install -d /usr/local/include/webgpu /usr/local/lib
+          sudo install -m 0644 wgpu-native/include/webgpu/*.h /usr/local/include/webgpu/
+          sudo install -m 0755 wgpu-native/lib/libwgpu_native.so /usr/local/lib/
+          sudo ldconfig
+          # A missing wgpu renderer must fail the build, not silently select a stub.
+          printf '#!/bin/sh\nexec /usr/bin/clang-19 -DUI_LINUX_HAS_WGPU=1 "$@"\n' > "$RUNNER_TEMP/blood-bin/wgpu-clang"
+          chmod +x "$RUNNER_TEMP/blood-bin/wgpu-clang"
+          echo "BLOOD_CC=$RUNNER_TEMP/blood-bin/wgpu-clang" >> "$GITHUB_ENV"
+
+      - name: Check, test and build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:BLOOD_CPU = $env:PACKAGE_CPU
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or !$vs) { throw 'MSVC C++ build tools not found' }
+          $env:VSDEV = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
+          if (!(Test-Path -LiteralPath $env:VSDEV -PathType Leaf)) { throw 'VsDevCmd.bat not found' }
+          $batch = Join-Path $env:RUNNER_TEMP 'bloodcell-ci-build.cmd'
+          @'
+          @echo off
+          call "%VSDEV%" -arch=amd64 -host_arch=amd64
+          if errorlevel 1 exit /b 1
+          where cl.exe
+          if errorlevel 1 exit /b 1
+          where clang.exe
+          if errorlevel 1 exit /b 1
+          where lld-link.exe
+          if errorlevel 1 exit /b 1
+          blood --version
+          if errorlevel 1 exit /b 1
+          blood pkg lock
+          if errorlevel 1 exit /b 1
+          blood check
+          if errorlevel 1 exit /b 1
+          blood test
+          if errorlevel 1 exit /b 1
+          blood build bloodcell.main --release --target x86_64-pc-windows-msvc -o "%RUNNER_TEMP%\BloodCell.exe"
+          if errorlevel 1 exit /b 1
+          exit /b 0
+          '@ | Set-Content -LiteralPath $batch -Encoding ascii
+          & cmd.exe /d /c $batch
+          if ($LASTEXITCODE -ne 0) { throw "Blood build or tests failed ($LASTEXITCODE)" }
+
+      - name: Check, test and build (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          if [[ -n "$PACKAGE_CPU" ]]; then export BLOOD_CPU="$PACKAGE_CPU"; else unset BLOOD_CPU; fi
+          blood --version
+          blood pkg lock
+          blood check
+          blood test
+          python3 tests/check_scanner.py
+          blood build bloodcell.main --release -o "$RUNNER_TEMP/BloodCell"
+
+      - name: Verify and archive the desktop package
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python packaging/.github/scripts/package-desktop.py
+
+      - name: Upload desktop package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

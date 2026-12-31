@@ -41,6 +41,12 @@ BloodCell 0.1.0 sous Linux après une analyse réelle du système de fichiers ra
 
 Sous Windows, seuls les volumes locaux NTFS sont analysés. Sous Linux, chaque volume local est analysé séparément, sans passer aux autres points de montage. Les fichiers OneDrive sont comptés selon l’espace occupé sur le disque et ne sont pas téléchargés ; cela a été confirmé sous Windows avec une imitation de client cloud (`tests\fake-cloud.cmd`), pas avec un dossier OneDrive réel. Les résultats ne constituent pas un instantané atomique et peuvent différer de l’espace occupé indiqué par le système.
 
+## Paquets GitHub Actions
+
+Ouvrez **Actions → Build desktop packages → Run workflow**. Laissez `source_ref` vide pour compiler la branche sélectionnée, ou indiquez un tag ou le SHA d’un commit. Cinq cibles indépendantes : Windows x86_64 et x86_64-v3, Linux x86_64, x86_64-v3 et aarch64. Les archives sont disponibles dans les résultats du workflow ; aucune release n’est publiée automatiquement. Le résumé de chaque tâche indique le SHA-256 de l’archive et le commit source.
+
+Le CI utilise Blood 0.0.28 ; les instructions manuelles ci-dessous conservent la version 0.0.26 précédemment testée. Les paquets Linux ciblent Ubuntu 24.04 et incluent wgpu-native ; les bibliothèques et pilotes graphiques du système restent nécessaires. La première exécution du CI reste à valider.
+
 ## Compilation
 
 Le dépôt contient les sources. Installez [Blood v0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26) et ajoutez-le au PATH. Sous Windows, les outils C++ de Visual Studio et un SDK Windows sont nécessaires.

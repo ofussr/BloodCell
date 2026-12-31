@@ -41,9 +41,21 @@ BloodCell 0.1.0 running on Linux after a real root-filesystem scan.
 
 Windows currently scans local NTFS drive letters only. On Linux each local volume is scanned separately, without crossing into other mounts. OneDrive files are counted by the space they occupy on the disk and are not downloaded; on Windows this was confirmed with an imitation of a cloud client (`tests\fake-cloud.cmd`), not with a live OneDrive folder. The scan is not an atomic snapshot and its totals may differ from OS-reported usage.
 
+## Desktop packages (GitHub Actions)
+
+Open **Actions → Build desktop packages → Run workflow**. Leave `source_ref` empty to build the selected branch, or specify a tag or commit SHA. The workflow builds five native targets independently:
+
+| Windows | Linux |
+| --- | --- |
+| x86_64 (baseline) | x86_64 (baseline) |
+| x86_64-v3 | x86_64-v3 |
+| | aarch64 |
+
+Download the resulting archives from the workflow run. They are not automatically published as releases. Each job reports the archive's SHA-256 and source commit. CI uses Blood 0.0.28; the manual instructions below retain the previously tested 0.0.26 setup. Linux packages target Ubuntu 24.04 and bundle wgpu-native, but still require system graphics libraries and drivers. Initial CI validation is pending.
+
 ## Build and run
 
-This repository contains source code, not prebuilt executables. Install **Blood v0.0.26** from its [official release](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and add it to PATH. Windows requires Visual Studio C++ build tools and a Windows SDK.
+The repository contains source code; CI archives are available after successful workflow runs. Install **Blood v0.0.26** from its [official release](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and add it to PATH. Windows requires Visual Studio C++ build tools and a Windows SDK.
 
 From PowerShell in the project directory:
 
