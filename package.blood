@@ -1,14 +1,21 @@
 Package {
     name: "bloodcell"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "bloodcell.main"
+    windows: Windows {
+        icon: "assets/BloodCell.ico"
+        product: "BloodCell"
+        description: "BloodCell"
+        copyright: "Copyright (c) 2026 BloodCell contributors"
+    }
     caps: [.Env]
     deps: [
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
     ]
     ffi: .Some { value: Ffi {
-        symbols: ["bc_discover", "bc_start", "bc_step", "bc_cancel", "bc_dispose", "bc_info", "bc_node", "bc_name"]
+        symbols: ["bc_discover", "bc_volumes", "bc_start", "bc_poll", "bc_cancel", "bc_dispose", "bc_info", "bc_node", "bc_child", "bc_name", "bc_volume"]
         common: Link { c_sources: ["scanner/readonly.c"] }
+        windows: Link { ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] }
     } }
 }

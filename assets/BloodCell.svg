@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>BloodCell</title>
+<desc>A red blood cell seen from above, surrounded by segmented storage-analysis rings.</desc>
+<defs><radialGradient id="core" cx="43%" cy="39%" r="65%">
+  <stop offset="0" stop-color="#6e102b"/>
+  <stop offset=".61" stop-color="#941b38"/>
+  <stop offset=".84" stop-color="#c93654"/>
+  <stop offset="1" stop-color="#e75068"/>
+</radialGradient>
+<radialGradient id="red" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="237">
+  <stop offset="0" stop-color="#76142e"/>
+  <stop offset=".49" stop-color="#ba2346"/>
+  <stop offset=".72" stop-color="#ef3d5c"/>
+  <stop offset="1" stop-color="#d92348"/>
+</radialGradient>
+<radialGradient id="rose" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="237">
+  <stop offset="0" stop-color="#9a2948"/>
+  <stop offset=".62" stop-color="#dc5472"/>
+  <stop offset="1" stop-color="#ff91a3"/>
+</radialGradient>
+<radialGradient id="wine" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="237">
+  <stop offset="0" stop-color="#68132e"/>
+  <stop offset=".62" stop-color="#a6264e"/>
+  <stop offset="1" stop-color="#d34870"/>
+</radialGradient>
+<radialGradient id="coral" gradientUnits="userSpaceOnUse" cx="256" cy="256" r="237">
+  <stop offset="0" stop-color="#9b233c"/>
+  <stop offset=".64" stop-color="#d8495c"/>
+  <stop offset="1" stop-color="#ff7884"/>
+</radialGradient></defs>
+<circle cx="256" cy="256" r="88" fill="url(#core)"/>
+<path d="M 263.154,92.156 A 164 164 0 0 1 370.949,372.973 L 326.091,327.325 A 100 100 0 0 0 260.362,156.095 Z" fill="url(#red)"/>
+<path d="M 263.256,25.114 A 231 231 0 0 1 460.338,148.265 L 410.802,174.382 A 175 175 0 0 0 261.497,81.086 Z" fill="url(#red)"/>
+<path d="M 466.700,161.308 A 231 231 0 0 1 415.885,422.727 L 377.125,382.308 A 175 175 0 0 0 415.621,184.263 Z" fill="url(#red)"/>
+<path d="M 360.317,382.546 A 164 164 0 0 1 117.684,344.117 L 171.661,309.730 A 100 100 0 0 0 319.608,333.162 Z" fill="url(#wine)"/>
+<path d="M 405.101,432.437 A 231 231 0 0 1 59.675,377.727 L 107.269,348.217 A 175 175 0 0 0 368.955,389.664 Z" fill="url(#wine)"/>
+<path d="M 110.530,331.727 A 164 164 0 0 1 129.454,151.683 L 178.838,192.392 A 100 100 0 0 0 167.299,302.175 Z" fill="url(#coral)"/>
+<path d="M 52.419,365.159 A 231 231 0 0 1 79.563,106.899 L 122.336,143.045 A 175 175 0 0 0 101.772,338.696 Z" fill="url(#coral)"/>
+<path d="M 139.027,141.051 A 164 164 0 0 1 248.846,92.156 L 251.638,156.095 A 100 100 0 0 0 184.675,185.909 Z" fill="url(#rose)"/>
+</svg>

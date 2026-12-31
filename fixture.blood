@@ -1,7 +1,7 @@
 namespace bloodcell
 
 @derive(Copy, Eq) pub enum Lang { En, Ru, Fr }
-@derive(Copy, Eq) pub enum Key { Chart, List, Both, Drives, Up, Demo, Dark, Light, Depth, Used, Free, Gb, Empty, Language, DriveC, DriveD, DriveE, StartScan, Rescan, CancelScan, SelectScan, Scanning, DoneScan, CancelledScan, FailedScan, Objects, Skipped, Duplicates, Logical, Allocated, PrevPage, NextPage, ReadOnly, LimitedChart, NoVolumes, ByteUnit, KbUnit, MbUnit, TbUnit, System, Apps, Office, Dev, User, Photos, Film, Y2026, France, Russia, Italy, Y2025, Y2024, Digital, Raw, Jpeg, Export, Games, Steam, Fallout, Gta, Others, Gog, Research, Xrd, Maps, Scans, Microscopy, Papers, Videos, Original, Editing, Software, Tools, Misc, Docs, Archived, Current, Backup, Backup1, Backup2, Old }
+@derive(Copy, Eq) pub enum Key { Chart, List, Both, Drives, Up, Demo, Dark, Light, Depth, Used, Free, Gb, Empty, Language, DriveC, DriveD, DriveE, Refresh, MissedVolumes, Hidden, SkipLinks, SkipDenied, SkipVolumes, SkipCloud, SkipOther, StartScan, Rescan, CancelScan, SelectScan, Scanning, DoneScan, CancelledScan, FailedScan, Objects, Skipped, Duplicates, Logical, Allocated, ReadOnly, Details, NoVolumes, ByteUnit, KbUnit, MbUnit, TbUnit, System, Apps, Office, Dev, User, Photos, Film, Y2026, France, Russia, Italy, Y2025, Y2024, Digital, Raw, Jpeg, Export, Games, Steam, Fallout, Gta, Others, Gog, Research, Xrd, Maps, Scans, Microscopy, Papers, Videos, Original, Editing, Software, Tools, Misc, Docs, Archived, Current, Backup, Backup1, Backup2, Old }
 pub fn tr(k: Key, lang: Lang) -> str {
  match k {
   .Chart => match lang { .En => "Chart", .Ru => "Диаграмма", .Fr => "Diagramme" }
@@ -21,6 +21,14 @@ pub fn tr(k: Key, lang: Lang) -> str {
   .DriveC => match lang { .En => "System (C:)", .Ru => "Система (C:)", .Fr => "Système (C:)" }
   .DriveD => match lang { .En => "Data (D:)", .Ru => "Данные (D:)", .Fr => "Données (D:)" }
   .DriveE => match lang { .En => "Archive (E:)", .Ru => "Архив (E:)", .Fr => "Archives (E:)" }
+  .Refresh => match lang { .En => "Refresh", .Ru => "Обновить", .Fr => "Actualiser" }
+  .MissedVolumes => match lang { .En => "Volumes not shown", .Ru => "Не показано томов", .Fr => "Volumes non affichés" }
+  .Hidden => match lang { .En => "Not visible to the program", .Ru => "Не видно программе", .Fr => "Invisible pour le programme" }
+  .SkipLinks => match lang { .En => "links", .Ru => "ссылки", .Fr => "liens" }
+  .SkipDenied => match lang { .En => "no access", .Ru => "нет доступа", .Fr => "accès refusé" }
+  .SkipVolumes => match lang { .En => "other volumes", .Ru => "другие тома", .Fr => "autres volumes" }
+  .SkipCloud => match lang { .En => "cloud", .Ru => "облако", .Fr => "cloud" }
+  .SkipOther => match lang { .En => "other", .Ru => "другое", .Fr => "autre" }
   .StartScan => match lang { .En => "Scan", .Ru => "Сканировать", .Fr => "Analyser" }
   .Rescan => match lang { .En => "Rescan", .Ru => "Повторить", .Fr => "Réanalyser" }
   .CancelScan => match lang { .En => "Cancel", .Ru => "Отмена", .Fr => "Annuler" }
@@ -34,10 +42,8 @@ pub fn tr(k: Key, lang: Lang) -> str {
   .Duplicates => match lang { .En => "Hard links skipped", .Ru => "Повторные жёсткие ссылки", .Fr => "Liens physiques ignorés" }
   .Logical => match lang { .En => "Logical", .Ru => "Логический", .Fr => "Logique" }
   .Allocated => match lang { .En => "Allocated", .Ru => "Выделено", .Fr => "Alloué" }
-  .PrevPage => match lang { .En => "← Previous", .Ru => "← Назад", .Fr => "← Précédent" }
-  .NextPage => match lang { .En => "Next →", .Ru => "Далее →", .Fr => "Suivant →" }
   .ReadOnly => match lang { .En => "Metadata only · Read-only", .Ru => "Только метаданные · Чтение", .Fr => "Métadonnées · Lecture seule" }
-  .LimitedChart => match lang { .En => "Small sectors omitted; full list available", .Ru => "Мелкие секторы пропущены; полный список доступен", .Fr => "Petits secteurs omis ; liste complète disponible" }
+  .Details => match lang { .En => "Details", .Ru => "Сведения", .Fr => "Détails" }
   .NoVolumes => match lang { .En => "No local volumes", .Ru => "Нет локальных накопителей", .Fr => "Aucun volume local" }
   .ByteUnit => match lang { .En => "B", .Ru => "Б", .Fr => "o" }
   .KbUnit => match lang { .En => "KB", .Ru => "КБ", .Fr => "ko" }

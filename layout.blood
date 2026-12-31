@@ -3,6 +3,18 @@ pub const START_W: f32 = 860.0
 pub const START_H: f32 = 820.0
 pub const MIN_W: f32 = 760.0
 pub const MIN_H: f32 = 540.0
+// Every row of the window has a fixed height, so the body's height is known before layout.
+pub const BAR_H: f32 = 36.0
+pub const LINE_H: f32 = 18.0
+pub const GAP: f32 = 12.0
+pub const CHROME_H: f32 = 254.0
+// Four unfolded detail lines with their gaps.
+pub const DETAILS_H: f32 = 120.0
+// A list row with the space below it, and the rows kept ready around the visible ones.
+pub const ROW_H: f32 = 60.0
+pub const ROWS: u64 = 72
+// Scroll positions are whole numbers of 1/16 point, exact for any number of rows.
+pub const SCROLL_UNIT: f64 = 16.0
 
 pub fn bounded(x: f32, lo: f32, hi: f32) -> f32 {
     if hi < lo { return hi }
@@ -14,18 +26,25 @@ pub fn bounded(x: f32, lo: f32, hi: f32) -> f32 {
     list: f32
     diameter: f32
     stacked: bool
+    // Height of the list viewport.
+    view: f32
 }
+pub fn scroll_most(rows: u64, view: f32) -> i64 {
+    let most = ((rows.to_f64()*ROW_H.to_f64()-view.to_f64())*SCROLL_UNIT).to_i64()
+    if most > 0 { most } else { 0 }
+}
+pub fn row_at(offset: i64) -> u64 { (offset.to_f64()/(ROW_H.to_f64()*SCROLL_UNIT)).to_u64() }
 
 pub fn layout_for(mode: Mode, w: f32, h: f32) -> Layout {
     let drives = bounded(w*0.19,132.0,200.0)
     let available = bounded(w-32.0-drives-18.0,0.0,w)
-    // Reserve fixed chrome and a generous lower list viewport in the combined mode.
-    let height = bounded(h-230.0,0.0,h)
+    let height = bounded(h-CHROME_H,0.0,h)
     let stacked = mode == .Both
     let list = if mode == .Chart { 0.0 } else { available }
-    let chart_h = if stacked { height*0.58-38.0 } else { height-38.0 }
+    let chart_h = if stacked { height*0.6-38.0 } else { height-38.0 }
     let diameter = if mode == .List { 0.0 } else { bounded(if available < chart_h { available } else { chart_h },1.0,720.0) }
-    Layout { drives, list, diameter, stacked }
+    let view = if mode == .Chart { 0.0 } else if stacked { bounded(height-diameter-48.0,0.0,height) } else { height }
+    Layout { drives, list, diameter, stacked, view }
 }
 pub fn pick_scaled(s: State, x: f32, y: f32, diameter: f32) -> u64 {
     if diameter <= 0.0 { return N }
@@ -49,8 +68,8 @@ test "combined layout always stacks at every supported width" {
 }
 test "minimum height retains chart and space for list" {
     let a = layout_for(.Both,MIN_W,MIN_H)
-    assert a.diameter > 100.0
-    assert a.diameter+38.0+10.0 < MIN_H-230.0
+    assert a.diameter >= 130.0
+    assert a.diameter+38.0+10.0 < MIN_H-CHROME_H
     assert layout_for(.Chart,860.0,600.0).diameter < layout_for(.Chart,860.0,820.0).diameter
     assert layout_for(.List,MIN_W,MIN_H).diameter == 0.0
 }
@@ -59,4 +78,10 @@ test "scale does not change hit testing" {
     assert pick_scaled(s,300.0,220.0,440.0) == ROOTS[1]+1
     assert pick_scaled(s,150.0,110.0,220.0) == ROOTS[1]+1
     assert pick_scaled(s,110.0,110.0,220.0) == ROOTS[1]
+}
+test "scrolling reaches the last row of a huge folder exactly" {
+    let most = scroll_most(3000000,600.0)
+    assert most == (3000000i64*60-600)*16
+    assert row_at(most) == 2999990
+    assert scroll_most(3,600.0) == 0 && row_at(0) == 0
 }

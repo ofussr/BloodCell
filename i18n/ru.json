@@ -71,13 +71,19 @@
   "duplicates": "Повторные жёсткие ссылки",
   "logical": "Логический",
   "allocated": "Выделено",
-  "prev_page": "← Назад",
-  "next_page": "Далее →",
   "read_only": "Только метаданные · Чтение",
-  "limited_chart": "Мелкие секторы пропущены; полный список доступен",
+  "details": "Сведения",
   "no_volumes": "Нет локальных накопителей",
   "byte_unit": "Б",
   "kb_unit": "КБ",
   "mb_unit": "МБ",
-  "tb_unit": "ТБ"
+  "tb_unit": "ТБ",
+  "hidden": "Не видно программе",
+  "skip_links": "ссылки",
+  "skip_denied": "нет доступа",
+  "skip_volumes": "другие тома",
+  "skip_cloud": "облако",
+  "skip_other": "другое",
+  "refresh": "Обновить",
+  "missed_volumes": "Не показано томов"
 }

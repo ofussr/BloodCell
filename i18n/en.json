@@ -71,13 +71,19 @@
   "duplicates": "Hard links skipped",
   "logical": "Logical",
   "allocated": "Allocated",
-  "prev_page": "← Previous",
-  "next_page": "Next →",
   "read_only": "Metadata only · Read-only",
-  "limited_chart": "Small sectors omitted; full list available",
+  "details": "Details",
   "no_volumes": "No local volumes",
   "byte_unit": "B",
   "kb_unit": "KB",
   "mb_unit": "MB",
-  "tb_unit": "TB"
+  "tb_unit": "TB",
+  "hidden": "Not visible to the program",
+  "skip_links": "links",
+  "skip_denied": "no access",
+  "skip_volumes": "other volumes",
+  "skip_cloud": "cloud",
+  "skip_other": "other",
+  "refresh": "Refresh",
+  "missed_volumes": "Volumes not shown"
 }

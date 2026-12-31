@@ -71,13 +71,19 @@
   "duplicates": "Liens physiques ignorés",
   "logical": "Logique",
   "allocated": "Alloué",
-  "prev_page": "← Précédent",
-  "next_page": "Suivant →",
   "read_only": "Métadonnées · Lecture seule",
-  "limited_chart": "Petits secteurs omis ; liste complète disponible",
+  "details": "Détails",
   "no_volumes": "Aucun volume local",
   "byte_unit": "o",
   "kb_unit": "ko",
   "mb_unit": "Mo",
-  "tb_unit": "To"
+  "tb_unit": "To",
+  "hidden": "Invisible pour le programme",
+  "skip_links": "liens",
+  "skip_denied": "accès refusé",
+  "skip_volumes": "autres volumes",
+  "skip_cloud": "cloud",
+  "skip_other": "autre",
+  "refresh": "Actualiser",
+  "missed_volumes": "Volumes non affichés"
 }

@@ -1,10 +1,12 @@
+<img src="assets/BloodCell.svg" width="96" height="96" alt="">
+
 # BloodCell
 
 **See everything. Touch nothing.**
 
 English · [Русский](README.ru.md) · [Français](README.fr.md)
 
-Version 0.1.0 | MIT | Blood 0.0.26 | Early development
+Version 0.2.0 | MIT | Blood 0.0.26 | Early development
 
 BloodCell is a native disk space visualizer written in [Blood](https://github.com/anomalyco/blood). It explores storage through file and directory metadata, without reading file contents or offering operations that modify scanned files.
 
@@ -18,11 +20,14 @@ BloodCell 0.1.0 running on Linux after a real root-filesystem scan.
 
 ## Features
 
-- Interactive hierarchical sunburst chart, size-sorted list and combined vertical view.
-- Local volume selection, clickable path and folder navigation.
-- On-demand scanning with object count, skipped entries and cancellation.
-- Logical and allocated sizes tracked independently; hard links counted once.
+- Interactive hierarchical sunburst chart, list sorted by allocated size and combined vertical view.
+- Local volume selection (on Linux including a separate `/home`), clickable path and folder navigation. The Refresh button finds drives plugged in later; a drive that does not answer delays neither the window nor the others.
+- One continuous scrolling list, whatever the number of items in the folder.
+- On-demand scanning in a separate thread with object count, skipped entries and cancellation; a slow disk does not freeze the window.
+- Chart, order and percentages use allocated size, so sparse files are not overstated; logical size is shown alongside. Hard links counted once.
 - English, Russian and French interface; light and dark themes.
+- Items too small to draw are merged into a grey “Other” sector; hovering shows how many there are and their size.
+- Scan details are folded under ▼: skipped entries by reason and the space the program cannot see. An incomplete result stays visible.
 - Chart depth controlled by the −/+ buttons. The mouse wheel over the chart does not change depth.
 - Scan results are held in memory. No cleanup, deletion, export, telemetry, settings persistence or snapshots.
 
@@ -30,11 +35,11 @@ BloodCell 0.1.0 running on Linux after a real root-filesystem scan.
 
 | Platform | Status |
 | --- | --- |
-| Windows x64 | Previous 0.1.0 build launched and scanned real NTFS storage in user testing; final input/build changes need retesting. |
-| Linux x64 | Native build, graphical window and real root-filesystem scan confirmed by user testing (580,417 objects). |
+| Windows x64 | 0.2.0a5 built and tested by the user on real NTFS drives, one with 391.6 GB in use; 508,570 objects took about 20 seconds. 0.2.0 is the same program plus its icon, which has not been seen on Windows yet. 175 % and 200 % display scaling tested with 0.2.0a1. |
+| Linux x64 | Native build, graphical window and real root-filesystem scan confirmed by user testing of 0.1.0 (580,417 objects). 0.2.0 built and exercised in a virtual display only. |
 | macOS | Not verified. |
 
-Windows currently scans local NTFS drive letters only. Linux does not cross into other mounts. The scan is not an atomic snapshot and its totals may differ from OS-reported usage.
+Windows currently scans local NTFS drive letters only. On Linux each local volume is scanned separately, without crossing into other mounts. OneDrive files are counted by the space they occupy on the disk and are not downloaded; on Windows this was confirmed with an imitation of a cloud client (`tests\fake-cloud.cmd`), not with a live OneDrive folder. The scan is not an atomic snapshot and its totals may differ from OS-reported usage.
 
 ## Build and run
 
@@ -46,18 +51,17 @@ From PowerShell in the project directory:
 .\build-and-run.cmd
 ```
 
-The script discovers the MSVC x64 developer environment, resolves dependencies and builds the application before launching. No change to PowerShell execution policy or compiler confinement is required. If compilation fails, the script does not launch an old executable.
+The script discovers the MSVC x64 developer environment, resolves dependencies and builds the application before launching. No change to PowerShell execution policy or compiler confinement is required. If compilation fails, the script does not launch an old executable. Build from an NTFS drive: Blood 0.0.26 cannot link on FAT32 or exFAT, which most flash drives use.
 
 ### Linux
 
 With Blood and the native UI dependencies installed system-wide, run from the project directory:
 
 ```bash
-mkdir -p "$HOME/.local/bin"
-blood pkg lock &&
-blood build bloodcell.main -o "$HOME/.local/bin/BloodCell" &&
-"$HOME/.local/bin/BloodCell"
+sh build-and-run.sh
 ```
+
+The script puts the program into `~/.local/bin/BloodCell` and does not start it if the build fails. To add BloodCell with its icon to the applications menu, run `sh add-to-menu.sh`; `sh add-to-menu.sh --remove` takes it out again.
 
 This also avoids execution restrictions on FAT32 removable storage mounted with `showexec`. No elevated privileges are needed for building or running BloodCell itself. See [BUILD.md](BUILD.md) for dependencies, manual build procedures and the optional compiler wrapper for a nonstandard wgpu-native installation. Dependency locking is performed by Blood; no lockfile has been fabricated.
 

@@ -9,7 +9,8 @@ terms = {
 'language':('Language','Язык','Langue'),
 'drive_c':('System (C:)','Система (C:)','Système (C:)'),'drive_d':('Data (D:)','Данные (D:)','Données (D:)'),'drive_e':('Archive (E:)','Архив (E:)','Archives (E:)'),
 }
-terms.update({'start_scan': ('Scan', 'Сканировать', 'Analyser'), 'rescan': ('Rescan', 'Повторить', 'Réanalyser'), 'cancel_scan': ('Cancel', 'Отмена', 'Annuler'), 'select_scan': ('Select a volume and start scanning', 'Выберите накопитель и запустите сканирование', 'Choisissez un volume puis lancez l’analyse'), 'scanning': ('Scanning', 'Сканирование', 'Analyse en cours'), 'done_scan': ('Scan complete', 'Сканирование завершено', 'Analyse terminée'), 'cancelled_scan': ('Partial result (cancelled)', 'Неполный результат (отмена)', 'Résultat partiel (annulé)'), 'failed_scan': ('Unavailable / unsupported volume', 'Том недоступен или не поддерживается', 'Volume indisponible ou non pris en charge'), 'objects': ('Objects', 'Объекты', 'Objets'), 'skipped': ('Skipped', 'Пропущено', 'Ignorés'), 'duplicates': ('Hard links skipped', 'Повторные жёсткие ссылки', 'Liens physiques ignorés'), 'logical': ('Logical', 'Логический', 'Logique'), 'allocated': ('Allocated', 'Выделено', 'Alloué'), 'prev_page': ('← Previous', '← Назад', '← Précédent'), 'next_page': ('Next →', 'Далее →', 'Suivant →'), 'read_only': ('Metadata only · Read-only', 'Только метаданные · Чтение', 'Métadonnées · Lecture seule'), 'limited_chart': ('Small sectors omitted; full list available', 'Мелкие секторы пропущены; полный список доступен', 'Petits secteurs omis ; liste complète disponible'), 'no_volumes': ('No local volumes', 'Нет локальных накопителей', 'Aucun volume local'), 'byte_unit': ('B', 'Б', 'o'), 'kb_unit': ('KB', 'КБ', 'ko'), 'mb_unit': ('MB', 'МБ', 'Mo'), 'tb_unit': ('TB', 'ТБ', 'To')})
+terms.update({'refresh': ('Refresh', 'Обновить', 'Actualiser'), 'missed_volumes': ('Volumes not shown', 'Не показано томов', 'Volumes non affichés')})
+terms.update({'hidden': ('Not visible to the program', 'Не видно программе', 'Invisible pour le programme'), 'skip_links': ('links', 'ссылки', 'liens'), 'skip_denied': ('no access', 'нет доступа', 'accès refusé'), 'skip_volumes': ('other volumes', 'другие тома', 'autres volumes'), 'skip_cloud': ('cloud', 'облако', 'cloud'), 'skip_other': ('other', 'другое', 'autre'), 'start_scan': ('Scan', 'Сканировать', 'Analyser'), 'rescan': ('Rescan', 'Повторить', 'Réanalyser'), 'cancel_scan': ('Cancel', 'Отмена', 'Annuler'), 'select_scan': ('Select a volume and start scanning', 'Выберите накопитель и запустите сканирование', 'Choisissez un volume puis lancez l’analyse'), 'scanning': ('Scanning', 'Сканирование', 'Analyse en cours'), 'done_scan': ('Scan complete', 'Сканирование завершено', 'Analyse terminée'), 'cancelled_scan': ('Partial result (cancelled)', 'Неполный результат (отмена)', 'Résultat partiel (annulé)'), 'failed_scan': ('Unavailable / unsupported volume', 'Том недоступен или не поддерживается', 'Volume indisponible ou non pris en charge'), 'objects': ('Objects', 'Объекты', 'Objets'), 'skipped': ('Skipped', 'Пропущено', 'Ignorés'), 'duplicates': ('Hard links skipped', 'Повторные жёсткие ссылки', 'Liens physiques ignorés'), 'logical': ('Logical', 'Логический', 'Logique'), 'allocated': ('Allocated', 'Выделено', 'Alloué'), 'read_only': ('Metadata only · Read-only', 'Только метаданные · Чтение', 'Métadonnées · Lecture seule'), 'details': ('Details', 'Сведения', 'Détails'), 'no_volumes': ('No local volumes', 'Нет локальных накопителей', 'Aucun volume local'), 'byte_unit': ('B', 'Б', 'o'), 'kb_unit': ('KB', 'КБ', 'ko'), 'mb_unit': ('MB', 'МБ', 'Mo'), 'tb_unit': ('TB', 'ТБ', 'To')})
 rows=[]
 def add(key,names,parent,size=None,color=0,children=()):
  terms[key]=names
@@ -30,8 +31,8 @@ for key,children in [('drive_c',[('system',('Windows','Windows','Windows'),180,[
 Path('i18n').mkdir(exist_ok=True)
 for i,lang in enumerate(['en','ru','fr']):
  p=Path(f'i18n/{lang}.json')
- if not p.exists(): p.write_text(json.dumps({k:v[i] for k,v in terms.items()},ensure_ascii=False,indent=2)+'\n')
-tables=[json.loads(Path(f'i18n/{l}.json').read_text()) for l in ['en','ru','fr']]
+ if not p.exists(): p.write_text(json.dumps({k:v[i] for k,v in terms.items()},ensure_ascii=False,indent=2)+'\n',encoding='utf-8',newline='\n')
+tables=[json.loads(Path(f'i18n/{l}.json').read_text(encoding='utf-8')) for l in ['en','ru','fr']]
 for table in tables:
  if set(table)!=set(terms): raise ValueError('translation keys differ')
 terms={k:tuple(t[k] for t in tables) for k in terms}
@@ -48,4 +49,4 @@ s+=f'pub const NODES: [Node; {n}] = [\n'
 for k,p,z,h in rows:s+=f' Node {{ key: .{k.title().replace("_","")}, parent: {p}u64, size: {z}u64, hue: {h}u64 }},\n'
 s+=']\n'
 # use generated constants as size literal for arrays if needed
-Path('fixture.blood').write_text(s)
+Path('fixture.blood').write_text(s,encoding='utf-8',newline='\n')

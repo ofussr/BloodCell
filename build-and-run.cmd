@@ -6,6 +6,18 @@ if not exist "package.blood" (
     echo ERROR: package.blood not found. Place this script in the project folder.
     goto :failed
 )
+rem Blood 0.0.26 cannot link on FAT32 or exFAT: it stops with a bare "errno 1".
+set "FS="
+for /f "usebackq delims=" %%F in (`powershell -NoProfile -Command "(New-Object IO.DriveInfo '%~d0').DriveFormat"`) do set "FS=%%F"
+set "FAT="
+if /i "%FS%"=="FAT" set "FAT=1"
+if /i "%FS%"=="FAT32" set "FAT=1"
+if /i "%FS%"=="exFAT" set "FAT=1"
+if defined FAT (
+    echo ERROR: this folder is on a %FS% drive, and Blood 0.0.26 cannot build there.
+    echo Copy the whole folder to an NTFS drive, for example C:, and run this file again.
+    goto :failed
+)
 set "VSDEV="
 if defined VSINSTALLDIR if exist "%VSINSTALLDIR%\Common7\Tools\VsDevCmd.bat" set "VSDEV=%VSINSTALLDIR%\Common7\Tools\VsDevCmd.bat"
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -42,7 +54,8 @@ if not exist "BloodCell.exe" (
     goto :failed
 )
 echo Build succeeded. Launching BloodCell...
-BloodCell.exe
+rem GUI subsystem is set in package.blood. Wait to preserve the exit code.
+start "" /wait "%CD%\BloodCell.exe"
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
